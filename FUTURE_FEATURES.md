@@ -108,12 +108,36 @@ Scheduled or sit-and-go multi-table tournaments.
 - **Considerations**: permission prompt timing, FCM setup, notification fatigue.
 - **Effort:** S–M · **Risk:** low.
 
-## 12. Monetization (Virtual Only)
+## 12. Monetization (Cosmetics & Ads Only)
 
-- Cosmetic IAP, optional ad-supported mode, premium subscription (ad-free + perks).
-- **Must stay non-gambling**: never sell chips that can be cashed out; no real-value prizes.
-- **Considerations**: Play billing, refunds, regional pricing, parent/age controls.
-- **Effort:** M · **Risk:** moderate–high (policy).
+Real money is never used to **play**. The game runs on in-game chips, so it is a
+game, not real-money gambling. Revenue comes from optional ads and cosmetic bundles.
+
+### Ads
+- **Post-game ad**: show after a full game/session ends (interstitial or rewarded).
+- **Post-win ad**: show after a player wins a hand/match (frequency-capped).
+- Never interrupt an active hand, never block a turn, never gate gameplay behind an ad.
+- Consider a **rewarded ad** for an optional perk (e.g., a temporary cosmetic or a
+  free streak freeze) instead of forced ads.
+- Offer an **ad-free** option (one-time purchase or subscription) for players who prefer it.
+- **Considerations**: Google Ads/Play families policy, ad frequency caps, disclosure,
+  no deceptive/accidental-click placements, COPPA/age handling.
+
+### Cosmetic bundles (real money)
+- Bundles of card backs, felts, chip skins, avatars, emotes, themes.
+- One-time purchases or bundles; optional "supporter" cosmetics tied to §18 tiers.
+- **Never sell**: chips that can be cashed out, better odds, larger starting stacks,
+  or any gameplay advantage. Cosmetics must stay purely visual/status.
+- **Considerations**: Google Play Billing, regional pricing, refunds/chargebacks,
+  loot-box disclosure if any bundle is randomized, and clear pricing.
+
+### Why this is not gambling
+- Chips are virtual, have no cash-out, and cannot be exchanged for real value.
+- Real money buys **cosmetics only**, never chips or odds.
+- Winnings are just in-game chips used to keep playing.
+- Keep all listing/UI language clear that this is a **game**, not real-money gambling.
+
+- **Effort:** M · **Risk:** moderate–high (ads + IAP policy).
 
 ## 13. Localization & Accessibility+
 
@@ -146,6 +170,64 @@ Scheduled or sit-and-go multi-table tournaments.
 - Custom blind structures, scheduled breaks, run-it-twice, straddles.
 - **Effort:** S–M each · **Risk:** low.
 
+## 18. Day Streak & Supporter Tiers
+
+A daily-login streak with tiered rewards, where a player's tier can be raised
+either by **consecutive days used** (engagement track) or by **cumulative money
+paid to the devs** (supporter track). Tiers are cosmetic/status only.
+
+### Two independent tracks
+- **Loyalty streak (free):** tier rises with consecutive daily logins.
+- **Supporter tier (paid):** tier rises with lifetime support spend (IAP/subscription).
+- Effective tier = the **higher** of the two, so paying is a shortcut but never
+  the only path, and free players are not locked out of status.
+- Keep the two ladders visually distinct so it doesn't read as pay-to-win.
+
+### Example tier ladder (tune later)
+| Tier | Streak days | Or lifetime support |
+|------|-------------|---------------------|
+| Bronze | 3 | — |
+| Silver | 7 | $5 |
+| Gold | 14 | $15 |
+| Platinum | 30 | $40 |
+| Diamond | 60 | $100 |
+| Legend | 100 | $250 |
+
+### Rewards (must stay cosmetic / status only)
+- Profile badge + animated streak flame, name color, exclusive avatars.
+- Table themes, card backs, chip skins, emote packs.
+- Cosmetic XP boost, "supporter" tag on the profile.
+- **Never:** extra chips with real value, better cards/odds, larger starting
+  stacks in paid games, or any gameplay advantage. That crosses into pay-to-win
+  and, combined with poker, risks Play Store gambling-policy problems.
+
+### Streak mechanics
+- Server-side daily claim; the **server's date** is authoritative (no clock tricks).
+- Timezone-aware "day" (use the account's timezone; define a fixed reset hour).
+- **Streak freeze / grace**: one missed day protected (free monthly freeze or
+  earned), otherwise streak resets to 0. Show clear "streak at risk" warnings.
+- Catch-up rules, streak milestones, and a daily reminder notification (opt-in).
+- One claim per day per account; anti-abuse against reinstall/clock/emulator farming.
+
+### Payment tier mechanics
+- Use **Google Play Billing**; compute cumulative spend server-side from verified
+  purchase receipts, never from client-reported amounts.
+- Refunds/chargebacks must roll the tier back to the correct level.
+- Show transparent tier requirements; no hidden thresholds.
+- Prefer a one-time "supporter" purchase or a subscription over vague "pay to rank up".
+- Comply with Play's IAP, subscription auto-renew disclosure, and regional pricing rules;
+  keep parental/age controls in mind.
+
+### Considerations / risks
+- **Pay-to-win perception** if paid tiers ever touch gameplay — keep it cosmetic.
+- **Gambling optics**: a poker app selling tier progress must clearly remain
+  virtual/no-cash-out and not resemble real-money gambling.
+- **Policy**: IAP, loot-box (if any randomized cosmetics), and subscription rules;
+  avoid deceptive "spend more to unlock" dark patterns.
+- **Engagement pressure**: streak anxiety can feel manipulative — offer freezes,
+  make it optional, and don't punish missed days harshly.
+- **Effort:** M · **Risk:** moderate (IAP + policy + optics).
+
 ---
 
 ## Suggested Prioritization
@@ -155,6 +237,7 @@ Scheduled or sit-and-go multi-table tournaments.
 | Next | Notifications & deep-link invites | Cheap, boosts retention |
 | Next | Friends & invites | Strengthens the "with friends" core |
 | Next | Stats / hand replays | Low risk, high engagement |
+| Next | Day streak & supporter tiers | Cheap retention + monetization, cosmetic-only |
 | Later | Play vs computer | Great for empty tables & practice |
 | Later | Public lobbies | Big growth lever but heavy moderation |
 | Later | Tournaments | Deep feature, large effort |
@@ -169,5 +252,6 @@ Scheduled or sit-and-go multi-table tournaments.
   multiplies moderation and abuse-handling work — budget for it.
 - **Keep the engine shared**: if you add offline/bots/tournaments, reuse one server-side
   rules engine instead of forking game logic.
-- **Virtual-only stays virtual-only**: any real-money or cash-out feature changes the
+- **Virtual chips stay virtual**: real money may buy **cosmetics/ads removal only**.
+  Selling chips, allowing cash-out, or selling any gameplay advantage would change the
   app's legal category and Play Store eligibility entirely.

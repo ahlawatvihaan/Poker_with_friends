@@ -5,9 +5,12 @@ room, shares a short **PIN code**, and friends join to play. This document cover
 the essential scope, architecture, technical requirements, Play Store compliance,
 and the problems and edge cases that must be handled.
 
-> **Scope note:** This is a *social poker* app using virtual chips only.
-> No real-money wagering, no cash-out, no loot boxes. This distinction is critical
-> for Play Store approval (see [Play Store Compliance](#7-play-store-compliance)).
+> **Scope note:** This is a *social poker game* that uses **in-game (virtual) chips only**.
+> No real money is ever required or used to play, there is no cash-out, and winnings have
+> no real-world value — it is a game, **not real-money gambling**. Real money is only used
+> for **optional cosmetic bundles** and the app may show **optional ads**; neither affects
+> gameplay or odds. This distinction is critical for Play Store approval (see
+> [Play Store Compliance](#7-play-store-compliance)).
 
 ---
 
@@ -18,11 +21,12 @@ and the problems and edge cases that must be handled.
 | Platform | Android (phone + tablet, portrait + landscape) |
 | Distribution | Google Play Store (AAB, Play App Signing) |
 | Game type | No-Limit Texas Hold'em (v1), more variants later |
-| Currency | Virtual chips only — no real money |
+| Currency | In-game chips only — no real money to play |
 | Mode | Private rooms, host-created, PIN-join |
 | Players per room | 2–9 (recommend cap 9 for Hold'em) |
 | Network | Online, real-time |
 | Accounts | Guest/device ID by default; optional Google Sign-In |
+| Monetization | Optional ads (after a game / after a win) + cosmetic bundles (real money); no gameplay advantage |
 
 ### Core loop
 1. Host creates a room → server returns a 6-digit PIN.
@@ -31,6 +35,16 @@ and the problems and edge cases that must be handled.
 4. Host configures chips/blinds and starts the game.
 5. Players play hands; a persistent chat panel stays available.
 6. Host can remove players, pause, end the game, or hand off hosting.
+
+### Monetization model (planned, optional)
+- **Ads**: optional rewarded/interstitial ads shown **after a game ends** and
+  **after a player wins** (frequency-capped, never mid-hand, never blocks a turn).
+- **Cosmetic bundles**: real-money bundles for in-game cosmetics (card backs,
+  felts, avatars, emotes, themes) via Google Play Billing.
+- **Never sold for real money**: chips that can be cashed out, better odds, or any
+  gameplay advantage. Playing itself never requires payment — it is a game, not gambling.
+- All IAP and ad behavior must follow Play billing, ads, and families policies
+  (see [Play Store Compliance](#7-play-store-compliance)).
 
 ---
 
@@ -198,10 +212,11 @@ Checklist to ship safely:
 - [ ] **Data Safety** form accurate: what is collected (IDs, chat, approximate location?), encrypted in transit, deletion available.
 - [ ] **Account/data deletion**: in-app path + web URL if accounts exist.
 - [ ] **Content rating (IARC questionnaire)**: poker = **simulated gambling**; expect a mature/18+ rating and possible **regional restrictions**.
-- [ ] **Gambling policy**: explicitly **no real-money gambling**, no cash-out, no wagering of real value. Document this in listing. Do **not** use real-world gambling branding or terms implying real money.
+- [ ] **Gambling policy**: explicitly **in-game money only, no real-money wagering, no cash-out, no wagering of real value**. Document this in the listing. Do **not** use real-world gambling branding or terms implying real money.
 - [ ] **User-generated content policy**: chat requires moderation, reporting, and blocking — implement all three.
 - [ ] **Permissions**: only declare what's used; justify sensitive ones; avoid unnecessary `QUERY_ALL_PACKAGES`, background location, etc.
-- [ ] **Ads/IAP** (if any): comply with families/ads policies; disclose ads; no deceptive monetization.
+- [ ] **Ads**: disclose ads, comply with Google Ads/Play families policy, cap frequency, never interrupt a hand, and keep ads clearly separate from gameplay.
+- [ ] **IAP / cosmetic bundles**: use Google Play Billing, disclose prices, no deceptive monetization, no pay-to-win, no real-value prizes; correct refund handling.
 - [ ] **Families/COPPA**: if not targeting children, mark appropriately and gate age.
 - [ ] **Target audience & content**: set correctly; gambling themes affect audience eligibility.
 - [ ] **Store listing**: screenshots, short/full description, feature graphic, icon, no misleading claims.
@@ -263,7 +278,7 @@ Checklist to ship safely:
 - **DDoS / brute-force PIN** → rate limiting, WAF/CDN, monitoring.
 
 ### 8.6 Store / legal / policy problems
-- **Gambling policy rejection** → virtual-only, no cash-out, no real-world gambling branding, correct content rating.
+- **Gambling policy rejection** → in-game money only, no cash-out, no real-world gambling branding, correct content rating; real money limited to cosmetics/ads.
 - **Regional restrictions** for simulated gambling → geo-gating or store-level restriction.
 - **Missing privacy policy / inaccurate Data Safety** → rejection or removal.
 - **UGC policy** → must ship chat moderation + report + block before enabling chat.
@@ -326,6 +341,8 @@ Checklist to ship safely:
 
 - Native Kotlin vs Flutter (decide before M0; affects everything).
 - Self-hosted backend vs managed (Firebase/Supabase/Agones).
-- Exact virtual-chip economy and whether chips are purchasable (affects monetization policy).
+- Exact in-game chip economy (chips are **not** purchasable; only cosmetics are).
+- Ad frequency/placement policy (after game, after win) and whether to offer an ad-free option.
+- Cosmetic bundle lineup and pricing; Google Play Billing configuration.
 - Age gate / regional gating for simulated gambling.
 - Provable-fairness RNG in v1 or later.
