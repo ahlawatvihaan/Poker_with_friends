@@ -37,8 +37,15 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# builds and test output
+coverage/
+dist/
+.turbo/
+
 example
 
 # generated native folders
 /ios
 /android
+apps/*/ios
+apps/*/android

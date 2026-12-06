@@ -1,5 +1,16 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Monorepo layout
+
+This repository is an npm-workspaces monorepo:
+
+- `apps/mobile` — Expo/React Native app. Run Expo commands from this directory.
+- `apps/server` — Fastify + Socket.IO authoritative game server.
+- `packages/engine` — pure TypeScript poker rules and hand evaluator (Vitest).
+- `packages/protocol` — shared Zod schemas and socket event types.
+
+Root commands: `npm run mobile`, `npm run server`, `npm test`, `npm run typecheck`, `npm run lint`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
