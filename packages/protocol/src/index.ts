@@ -172,6 +172,10 @@ export const RestartGameSchema = z.object({
   type: z.literal('restart_game'),
 });
 
+export const RebuySchema = z.object({
+  type: z.literal('rebuy'),
+});
+
 export const ResumeSessionSchema = z.object({
   type: z.literal('resume_session'),
   token: z.string().min(1),
@@ -186,6 +190,7 @@ export const ClientEventSchema = z.discriminatedUnion('type', [
   ChatSendSchema,
   PlayerActionEventSchema,
   RestartGameSchema,
+  RebuySchema,
   ResumeSessionSchema,
 ]);
 

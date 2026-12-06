@@ -252,6 +252,50 @@ button rotation, reconnect, and a mobile table screen.
 
 ---
 
+## 2026-12-06 — Phase 8: Rebuys + persistent sessions
+
+Busted players can now buy back in, and seats survive app restarts.
+
+### Added
+
+- Protocol `rebuy` event (`RebuySchema`).
+- Server `handleRebuy`: requires `in_game`, `allowRebuys`, a zero stack, and no
+  live hand; resets the stack to `startingStack`, updates table state, and
+  schedules the next hand when the table was waiting.
+- `scheduleNextHand` helper shared by `finishHand` and rebuy.
+- Mobile rebuy bar on the table when the player has no chips; disabled-state copy
+  when rebuys are off.
+- Create-room "Allow rebuys" switch (default on).
+- `apps/mobile/src/lib/session.ts` using `expo-secure-store`
+  (`loadSessionToken`, `saveSessionToken`, `clearSessionToken`).
+- Session hydration in `room-sync.ts` before socket connect; home auto-routes to
+  the lobby or table from persisted room state.
+- Token save on `room_state`; clear on leave, kick, and `session_not_found`.
+
+### Changed
+
+- Store has `rebuy` and `setSessionToken`; `sessionToken` is persisted; kicked
+  and session-expired states clear room state.
+- Table screen shows a session-expired state.
+
+### Verification
+
+- Rebuy E2E on port 3103: create/join/start, all-in bust, `rebuy` restored the
+  stack to 100, and `not_busted` rejected a rebuy while holding chips.
+- `npm run typecheck`, `npm run lint`, `npm test` (19/19), `expo-doctor` 20/20,
+  Android export (3.7 MB HBC), `npm audit` 0 vulnerabilities.
+- Session persistence is typechecked and bundled; a physical app-restart check
+  still needs a device/emulator run.
+
+### Notes
+
+- Rebuys are unlimited per player and use the table's starting stack; add caps
+  and cooldowns later.
+- Persisted tokens are device-local; a server restart still invalidates all
+  rooms and tokens.
+
+---
+
 ## Verification snapshot
 
 | Check | Result |
@@ -264,16 +308,18 @@ button rotation, reconnect, and a mobile table screen.
 | Server `GET /health` | 200 OK |
 | Two-client socket E2E | create/join/chat/kick/start passing |
 | Two-client gameplay E2E | streets/showdown/reconnect/restart passing |
+| Two-client rebuy E2E | bust → rebuy → stack restored, `not_busted` rejected |
+| Session persistence | implemented + typechecked; device restart check pending |
 | `npm audit` | 0 vulnerabilities |
 
 ---
 
 ## Known limitations / next up
 
-- Reconnect works within the same app session (token in memory); a full app
-  restart loses the seat.
-- Busted players sit out. There is no rebuy flow yet; the host can restart to
-  reset stacks.
+- Reconnect survives app restarts via `expo-secure-store`; tokens are still
+  in-memory on the server, so a server restart invalidates seats.
+- Rebuys are implemented with a per-table toggle; there is no rebuy cap,
+  cooldown, or auto-rebuy.
 - Pause/resume, host-transfer UI, blind escalation, mucking, and run-it-twice
   are not built.
 - Chat moderation, reporting, muting, and rate limiting are not built yet.
@@ -295,7 +341,7 @@ apps/
 │     ├─ app/_layout.tsx, index.tsx, create.tsx, join.tsx,
 │     │  lobby/[pin].tsx, table/[pin].tsx
 │     ├─ components/ui.tsx
-│     ├─ lib/socket.ts, lib/room-sync.ts
+│     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts
 │     ├─ store/room.ts
 │     └─ theme.ts
 └─ server/

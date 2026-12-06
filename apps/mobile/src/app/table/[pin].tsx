@@ -156,8 +156,10 @@ export default function TableScreen() {
   const error = useRoomStore((state) => state.error);
   const errorCode = useRoomStore((state) => state.errorCode);
   const chat = useRoomStore((state) => state.chat);
+  const settings = useRoomStore((state) => state.settings);
   const leaveRoom = useRoomStore((state) => state.leaveRoom);
   const restartGame = useRoomStore((state) => state.restartGame);
+  const rebuy = useRoomStore((state) => state.rebuy);
   const playerAction = useRoomStore((state) => state.playerAction);
   const sendChat = useRoomStore((state) => state.sendChat);
 
@@ -189,6 +191,9 @@ export default function TableScreen() {
   const showResult = Boolean(table?.result && table.street === 'complete');
   const readyPlayers =
     table?.players.filter((player) => player.connected && player.stack > 0).length ?? 0;
+  const canRebuy = Boolean(
+    table && me && me.stack === 0 && (!me.inHand || table.street === 'complete'),
+  );
 
   const act = (action: PlayerAction, amount?: number) => {
     playerAction(action, amount);
@@ -263,9 +268,15 @@ export default function TableScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.standalone}>
-          <Text style={styles.emptyTitle}>Waiting for the table...</Text>
+          <Text style={styles.emptyTitle}>
+            {errorCode === 'session_not_found' ? 'Session expired' : 'Waiting for the table...'}
+          </Text>
           <Text style={styles.emptyText}>
-            {connected ? 'The next hand is being dealt.' : 'Reconnecting to the server...'}
+            {errorCode === 'session_not_found'
+              ? 'Join or create a new room to keep playing.'
+              : connected
+                ? 'The next hand is being dealt.'
+                : 'Reconnecting to the server...'}
           </Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.standaloneAction}>
@@ -361,6 +372,23 @@ export default function TableScreen() {
           ))}
         </View>
       </ScrollView>
+
+      {canRebuy ? (
+        <View style={styles.rebuyBar}>
+          <Text style={styles.actionHint}>
+            {settings.allowRebuys
+              ? `You are out of chips. Rebuy for ${settings.startingStack}.`
+              : 'You are out of chips. Rebuys are disabled for this table.'}
+          </Text>
+          {settings.allowRebuys ? (
+            <ActionButton
+              label={`Rebuy ${settings.startingStack}`}
+              onPress={rebuy}
+              tone="primary"
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       {showResult ? (
         <View style={styles.actionBar}>
@@ -743,6 +771,13 @@ const styles = StyleSheet.create({
   holeRow: {
     flexDirection: 'row',
     gap: spacing.xs,
+  },
+  rebuyBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.accent,
+    backgroundColor: colors.surfaceAlt,
+    padding: spacing.md,
+    gap: spacing.sm,
   },
   actionBar: {
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -9,6 +9,7 @@ import {
   type TableState,
 } from '@poker/protocol';
 import { sendEvent } from '@/lib/socket';
+import { clearSessionToken, saveSessionToken } from '@/lib/session';
 
 export interface ChatMessage {
   id: string;
@@ -55,11 +56,13 @@ interface RoomStore {
   kickPlayer: (targetId: string) => void;
   startGame: () => void;
   restartGame: () => void;
+  rebuy: () => void;
   playerAction: (action: PlayerAction, amount?: number) => void;
   resumeSession: () => void;
   sendChat: (text: string) => void;
   clearError: () => void;
   setConnected: (connected: boolean) => void;
+  setSessionToken: (token: string | null) => void;
   handleServerEvent: (event: ServerEvent) => void;
 }
 
@@ -98,6 +101,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   leaveRoom: () => {
     if (get().pin) sendEvent({ type: 'leave_room' });
     settlePending(null, false);
+    void clearSessionToken();
     set({ ...initialState });
   },
   kickPlayer: (targetId) => {
@@ -108,6 +112,9 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   },
   restartGame: () => {
     sendEvent({ type: 'restart_game' });
+  },
+  rebuy: () => {
+    sendEvent({ type: 'rebuy' });
   },
   playerAction: (action, amount) => {
     sendEvent({ type: 'player_action', action, amount });
@@ -123,6 +130,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   },
   clearError: () => set({ error: null, errorCode: null }),
   setConnected: (connected) => set({ connected }),
+  setSessionToken: (token) => set({ sessionToken: token }),
   handleServerEvent: (event) => {
     switch (event.type) {
       case 'room_state': {
@@ -141,6 +149,7 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
           chat: alreadyInRoom ? get().chat : [],
           table: event.room.status === 'in_game' ? get().table : null,
         });
+        void saveSessionToken(event.sessionToken);
         settlePending(event.room.pin, true);
         break;
       }
@@ -171,12 +180,23 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
       }
       case 'error': {
         settlePending(null, false);
+        const sessionLost = event.code === 'session_not_found' || event.code === 'kicked';
         set({
           pending: false,
           error: event.message,
           errorCode: event.code,
-          ...(event.code === 'session_not_found' ? { sessionToken: null } : {}),
+          ...(sessionLost
+            ? {
+                sessionToken: null,
+                pin: null,
+                selfId: null,
+                isHost: false,
+                players: [],
+                table: null,
+              }
+            : {}),
         });
+        if (sessionLost) void clearSessionToken();
         break;
       }
     }

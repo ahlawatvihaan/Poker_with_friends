@@ -265,23 +265,7 @@ function removeLeavingPlayers(room: Room): void {
   ensureHost(room);
 }
 
-function finishHand(room: Room): void {
-  const game = room.game;
-  if (!game || !game.result) return;
-
-  clearTurnTimer(room);
-
-  for (const player of room.players) {
-    const handPlayer = game.players.find((entry) => entry.id === player.id);
-    if (handPlayer) player.stack = handPlayer.stack;
-  }
-
-  removeLeavingPlayers(room);
-  if (rooms.get(room.pin) !== room) return;
-
-  ensureHost(room);
-  broadcastTable(room);
-
+function scheduleNextHand(room: Room): void {
   clearNextHandTimer(room);
   room.nextHandTimer = setTimeout(() => {
     room.nextHandTimer = null;
@@ -304,6 +288,25 @@ function finishHand(room: Room): void {
       app.log.error({ err: error, pin: room.pin }, 'could not start next hand');
     }
   }, NEXT_HAND_DELAY_MS);
+}
+
+function finishHand(room: Room): void {
+  const game = room.game;
+  if (!game || !game.result) return;
+
+  clearTurnTimer(room);
+
+  for (const player of room.players) {
+    const handPlayer = game.players.find((entry) => entry.id === player.id);
+    if (handPlayer) player.stack = handPlayer.stack;
+  }
+
+  removeLeavingPlayers(room);
+  if (rooms.get(room.pin) !== room) return;
+
+  ensureHost(room);
+  broadcastTable(room);
+  scheduleNextHand(room);
 }
 
 function startHand(room: Room, dealerSeat?: number): void {
@@ -713,6 +716,45 @@ function handleRestartGame(socket: Socket): void {
   }
 }
 
+function handleRebuy(socket: Socket): void {
+  const { room, player } = getContext(socket);
+
+  if (!room || !player) {
+    sendError(socket, 'not_in_room', 'You are not in a room.');
+    return;
+  }
+
+  if (room.status !== 'in_game') {
+    sendError(socket, 'not_in_game', 'The game is not running.');
+    return;
+  }
+
+  if (!room.settings.allowRebuys) {
+    sendError(socket, 'rebuys_disabled', 'Rebuys are disabled for this table.');
+    return;
+  }
+
+  if (player.stack > 0) {
+    sendError(socket, 'not_busted', 'You still have chips.');
+    return;
+  }
+
+  const handPlayer = room.game?.players.find((entry) => entry.id === player.id);
+  if (room.game && room.game.street !== 'complete' && handPlayer && !handPlayer.folded) {
+    sendError(socket, 'hand_in_progress', 'Wait until the hand ends to rebuy.');
+    return;
+  }
+
+  player.stack = room.settings.startingStack;
+  if (handPlayer) handPlayer.stack = player.stack;
+
+  broadcastRoom(room);
+  if (room.game) broadcastTable(room);
+  if (room.game && room.game.street === 'complete' && !room.nextHandTimer) {
+    scheduleNextHand(room);
+  }
+}
+
 function handlePlayerAction(
   socket: Socket,
   event: Extract<ClientEvent, { type: 'player_action' }>,
@@ -786,6 +828,9 @@ function handleEvent(socket: Socket, event: ClientEvent): void {
       break;
     case 'restart_game':
       handleRestartGame(socket);
+      break;
+    case 'rebuy':
+      handleRebuy(socket);
       break;
     case 'player_action':
       handlePlayerAction(socket, event);

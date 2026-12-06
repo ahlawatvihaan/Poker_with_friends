@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field, PrimaryButton } from '@/components/ui';
 import { useRoomStore } from '@/store/room';
@@ -17,6 +17,7 @@ export default function CreateRoomScreen() {
   const [startingStack, setStartingStack] = useState('1000');
   const [bigBlind, setBigBlind] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('6');
+  const [allowRebuys, setAllowRebuys] = useState(true);
 
   useEffect(() => {
     clearError();
@@ -32,6 +33,7 @@ export default function CreateRoomScreen() {
       bigBlind: big,
       smallBlind: Math.max(1, Math.round(big / 2)),
       maxPlayers: Math.min(9, Math.max(2, Number(maxPlayers) || 6)),
+      allowRebuys,
     });
 
     if (pin) {
@@ -74,6 +76,20 @@ export default function CreateRoomScreen() {
           keyboardType="number-pad"
         />
 
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleText}>
+            <Text style={styles.toggleLabel}>Allow rebuys</Text>
+            <Text style={styles.toggleHint}>
+              Busted players can buy back in for the starting stack.
+            </Text>
+          </View>
+          <Switch
+            value={allowRebuys}
+            onValueChange={setAllowRebuys}
+            trackColor={{ false: colors.border, true: colors.accent }}
+          />
+        </View>
+
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <PrimaryButton
@@ -105,6 +121,32 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginBottom: spacing.lg,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  toggleText: {
+    flex: 1,
+    gap: 2,
+  },
+  toggleLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  toggleHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
   },
   error: {
     color: colors.danger,

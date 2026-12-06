@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +9,17 @@ import { colors, radius, spacing } from '@/theme';
 export default function HomeScreen() {
   const router = useRouter();
   const connected = useRoomStore((state) => state.connected);
+  const pin = useRoomStore((state) => state.pin);
+  const status = useRoomStore((state) => state.status);
+
+  useEffect(() => {
+    if (!pin) return;
+    if (status === 'in_game') {
+      router.replace({ pathname: '/table/[pin]', params: { pin } });
+    } else {
+      router.replace({ pathname: '/lobby/[pin]', params: { pin } });
+    }
+  }, [pin, status, router]);
 
   return (
     <SafeAreaView style={styles.safe}>
