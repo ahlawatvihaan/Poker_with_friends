@@ -1,8 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,141 +8,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { PrimaryButton, SecondaryButton } from '@/components/ui';
-import type { PlayerAction, TablePlayer, TableState } from '@poker/protocol';
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CenteredPage,
+  ConnectionPill,
+  Divider,
+  EmptyState,
+  Field,
+  Screen,
+  Sheet,
+  Stat,
+} from '@/components/ui';
+import { PlayerSeat, PlayingCard } from '@/components/game';
+import { confirmAction } from '@/lib/confirm';
+import type { PlayerAction } from '@poker/protocol';
 import { useRoomStore } from '@/store/room';
-import { colors, radius, spacing } from '@/theme';
-
-const SUIT_SYMBOL: Record<string, string> = { c: '♣', d: '♦', h: '♥', s: '♠' };
-const RANK_LABEL: Record<string, string> = { T: '10' };
-
-function cardRank(card: string): string {
-  return RANK_LABEL[card.charAt(0)] ?? card.charAt(0);
-}
-
-function cardSuit(card: string): string {
-  return SUIT_SYMBOL[card.charAt(1)] ?? card.charAt(1);
-}
-
-function isRedCard(card: string): boolean {
-  return card.charAt(1) === 'h' || card.charAt(1) === 'd';
-}
-
-function PlayingCard({
-  card,
-  faceDown = false,
-  small = false,
-}: {
-  card?: string | null;
-  faceDown?: boolean;
-  small?: boolean;
-}) {
-  if (faceDown) {
-    return (
-      <View style={[styles.card, styles.cardBack, small && styles.cardSmall]}>
-        <Text style={[styles.cardBackMark, small && styles.cardBackMarkSmall]}>♠</Text>
-      </View>
-    );
-  }
-
-  if (!card) {
-    return <View style={[styles.card, styles.cardEmpty, small && styles.cardSmall]} />;
-  }
-
-  return (
-    <View style={[styles.card, small && styles.cardSmall]}>
-      <Text style={[styles.cardRank, isRedCard(card) && styles.cardRed, small && styles.cardRankSmall]}>
-        {cardRank(card)}
-      </Text>
-      <Text style={[styles.cardSuit, isRedCard(card) && styles.cardRed, small && styles.cardSuitSmall]}>
-        {cardSuit(card)}
-      </Text>
-    </View>
-  );
-}
-
-function PlayerRow({ player, table }: { player: TablePlayer; table: TableState }) {
-  const isTurn = table.toActId === player.id;
-  const isSelf = player.id === table.selfId;
-  const isDealer = player.seat === table.dealerSeat;
-
-  return (
-    <View
-      style={[
-        styles.playerRow,
-        isTurn && styles.playerRowActive,
-        player.folded && styles.playerRowFolded,
-      ]}
-    >
-      <View style={styles.playerInfo}>
-        <View style={styles.nameRow}>
-          <Text style={styles.playerName}>{player.name}</Text>
-          {isSelf ? <Text style={styles.badge}>YOU</Text> : null}
-          {player.isHost ? <Text style={styles.badge}>HOST</Text> : null}
-          {isDealer ? <Text style={styles.dealerBadge}>D</Text> : null}
-          {player.allIn ? <Text style={styles.allInBadge}>ALL IN</Text> : null}
-          {!player.connected ? <Text style={styles.offlineBadge}>OFFLINE</Text> : null}
-        </View>
-        <Text style={styles.playerMeta}>
-          {player.stack} chips
-          {player.bet > 0 ? ` · bet ${player.bet}` : ''}
-          {player.lastAction ? ` · ${player.lastAction}` : ''}
-        </Text>
-      </View>
-      <View style={styles.holeRow}>
-        {player.holeCards ? (
-          player.holeCards.map((card, index) => (
-            <PlayingCard key={`${card}-${index}`} card={card} small />
-          ))
-        ) : player.inHand && !player.folded ? (
-          <>
-            <PlayingCard faceDown small />
-            <PlayingCard faceDown small />
-          </>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-function ActionButton({
-  label,
-  onPress,
-  disabled = false,
-  tone = 'default',
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: 'default' | 'primary' | 'danger';
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionButton,
-        tone === 'primary' && styles.actionPrimary,
-        tone === 'danger' && styles.actionDanger,
-        pressed && !disabled && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-    >
-      <Text
-        style={[
-          styles.actionLabel,
-          tone === 'primary' && styles.actionPrimaryLabel,
-          tone === 'danger' && styles.actionDangerLabel,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
+import { colors, fonts, radius, spacing, type } from '@/theme';
 
 export default function TableScreen() {
   const router = useRouter();
@@ -165,6 +47,7 @@ export default function TableScreen() {
 
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [raiseTo, setRaiseTo] = useState('');
+  const [raiseError, setRaiseError] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -200,21 +83,25 @@ export default function TableScreen() {
   };
 
   const handleLeave = () => {
-    Alert.alert('Leave table', 'Leave this game?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Leave',
-        style: 'destructive',
-        onPress: () => {
-          leaveRoom();
-          router.replace('/');
-        },
+    confirmAction({
+      title: 'Leave table',
+      message: 'Leave this game?',
+      confirmLabel: 'Leave',
+      destructive: true,
+      onConfirm: () => {
+        leaveRoom();
+        router.replace('/');
       },
-    ]);
+    });
+  };
+
+  const updateRaiseTo = (value: string) => {
+    setRaiseTo(value);
+    setRaiseError(null);
   };
 
   const openRaise = () => {
-    setRaiseTo(String(minRaiseTo));
+    updateRaiseTo(String(minRaiseTo));
     setRaiseOpen(true);
   };
 
@@ -224,13 +111,13 @@ export default function TableScreen() {
       maxRaiseTo,
       Math.max(minRaiseTo, table.currentBet + Math.floor(table.pot * fraction)),
     );
-    setRaiseTo(String(target));
+    updateRaiseTo(String(target));
   };
 
   const confirmRaise = () => {
     const amount = Number(raiseTo);
     if (!Number.isInteger(amount) || amount < minRaiseTo || amount > maxRaiseTo) {
-      Alert.alert('Invalid raise', `Raise between ${minRaiseTo} and ${maxRaiseTo}.`);
+      setRaiseError(`Raise between ${minRaiseTo} and ${maxRaiseTo}.`);
       return;
     }
     playerAction('raise', amount);
@@ -246,145 +133,194 @@ export default function TableScreen() {
 
   if (errorCode === 'kicked') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.standalone}>
-          <Text style={styles.emptyTitle}>Removed from table</Text>
-          <Text style={styles.emptyText}>The host removed you from this game.</Text>
-          <View style={styles.standaloneAction}>
-            <PrimaryButton
+      <CenteredPage>
+        <EmptyState
+          title="Removed from table"
+          message="The host removed you from this game."
+          action={
+            <Button
               label="Back to home"
               onPress={() => {
                 leaveRoom();
                 router.replace('/');
               }}
+              fullWidth
             />
-          </View>
-        </View>
-      </SafeAreaView>
+          }
+        />
+      </CenteredPage>
     );
   }
 
   if (!table) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.standalone}>
-          <Text style={styles.emptyTitle}>
-            {errorCode === 'session_not_found' ? 'Session expired' : 'Waiting for the table...'}
-          </Text>
-          <Text style={styles.emptyText}>
-            {errorCode === 'session_not_found'
+      <CenteredPage>
+        <EmptyState
+          title={errorCode === 'session_not_found' ? 'Session expired' : 'Waiting for the table...'}
+          message={
+            errorCode === 'session_not_found'
               ? 'Join or create a new room to keep playing.'
               : connected
                 ? 'The next hand is being dealt.'
-                : 'Reconnecting to the server...'}
-          </Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <View style={styles.standaloneAction}>
-            <PrimaryButton
+                : 'Reconnecting to the server...'
+          }
+          action={
+            <Button
               label="Back to home"
               onPress={() => {
                 leaveRoom();
                 router.replace('/');
               }}
+              fullWidth
             />
-          </View>
-        </View>
-      </SafeAreaView>
+          }
+        />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+      </CenteredPage>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={styles.headerLabel}>ROOM {pin ?? table.pin}</Text>
-          <Text style={styles.headerMeta}>
+          <Text style={styles.headerTitle}>
             Hand #{table.handNumber} · {table.street.toUpperCase()}
-            {!connected ? ' · RECONNECTING' : ''}
           </Text>
         </View>
         <View style={styles.headerActions}>
-          <Pressable accessibilityRole="button" onPress={() => setChatOpen(true)} style={styles.headerButton}>
-            <Text style={styles.headerButtonText}>Chat</Text>
+          <ConnectionPill connected={connected} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open table chat"
+            onPress={() => setChatOpen(true)}
+            hitSlop={8}
+            style={styles.headerLink}
+          >
+            <Text style={styles.headerLinkText}>Chat</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={handleLeave} style={styles.headerButton}>
-            <Text style={[styles.headerButtonText, styles.leaveText]}>Leave</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Leave table"
+            onPress={handleLeave}
+            hitSlop={8}
+            style={styles.headerLink}
+          >
+            <Text style={[styles.headerLinkText, styles.leaveText]}>Leave</Text>
           </Pressable>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.boardCard}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Card variant="felt" style={styles.boardCard}>
+          <View pointerEvents="none" style={styles.boardSigil}>
+            <View style={styles.boardSigilDiamond} />
+          </View>
           <View style={styles.boardTop}>
-            <View>
-              <Text style={styles.potLabel}>POT</Text>
-              <Text style={styles.potValue}>{table.pot}</Text>
-            </View>
-            <View style={styles.blindsBlock}>
-              <Text style={styles.blindsText}>
-                Blinds {table.smallBlind}/{table.bigBlind}
-              </Text>
-              <Text style={styles.blindsText}>Dealer seat {table.dealerSeat + 1}</Text>
+            <Stat label="Pot" value={table.pot.toLocaleString()} />
+            <View style={styles.boardMeta}>
+              <Badge label={`Blinds ${table.smallBlind}/${table.bigBlind}`} />
+              <Badge label={`Dealer seat ${table.dealerSeat + 1}`} tone="accent" />
             </View>
           </View>
+
           <View style={styles.communityRow}>
             {Array.from({ length: 5 }).map((_, index) => (
-              <PlayingCard key={index} card={table.communityCards[index]} />
+              <PlayingCard
+                key={index}
+                card={table.communityCards[index]}
+                size="md"
+              />
             ))}
           </View>
+
           {!showResult ? (
             <Text style={[styles.turnLine, isMyTurn && styles.turnLineMine]}>
               {isMyTurn
                 ? `Your turn${secondsLeft !== null ? ` · ${secondsLeft}s` : ''}`
                 : current
-                  ? `${current.name}'s turn${secondsLeft !== null ? ` · ${secondsLeft}s` : ''}`
-                  : 'Waiting...'}
+                  ? `${current.name} to act${secondsLeft !== null ? ` · ${secondsLeft}s` : ''}`
+                  : 'Waiting for the next hand...'}
             </Text>
-          ) : null}
-        </View>
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+          ) : (
+            <Text style={styles.turnLine}>
+              {readyPlayers >= 2
+                ? 'Hand complete. Next deal in a moment.'
+                : 'Hand complete. Waiting for players with chips.'}
+            </Text>
+          )}
+        </Card>
 
         {table.result ? (
-          <View style={styles.resultCard}>
-            <Text style={styles.resultTitle}>
-              {table.result.wonByFold ? 'Hand won' : 'Showdown'}
-            </Text>
+          <Card variant="accent">
+            <CardHeader
+              title={table.result.wonByFold ? 'Hand won' : 'Showdown'}
+              subtitle={
+                table.result.wonByFold
+                  ? 'Everyone else folded.'
+                  : 'The best five-card hand takes the pot.'
+              }
+              action={<Badge label="Result" tone="accent" />}
+            />
             {table.result.winners.map((winner) => {
-              const winnerPlayer = table.players.find((player) => player.id === winner.playerId);
+              const winnerPlayer = table.players.find(
+                (player) => player.id === winner.playerId,
+              );
               return (
-                <Text key={winner.playerId} style={styles.resultLine}>
-                  {winnerPlayer?.name ?? 'Player'} wins {winner.amount}
-                  {winner.handLabel ? ` · ${winner.handLabel}` : ''}
-                </Text>
+                <View key={winner.playerId} style={styles.winnerRow}>
+                  <Text style={styles.winnerName}>
+                    {winnerPlayer?.name ?? 'Player'}
+                  </Text>
+                  <Text style={styles.winnerAmount}>
+                    +{winner.amount.toLocaleString()}
+                  </Text>
+                  {winner.handLabel ? (
+                    <Badge label={winner.handLabel} tone="neutral" />
+                  ) : null}
+                </View>
               );
             })}
-            {table.result.wonByFold ? (
-              <Text style={styles.resultSub}>Everyone else folded.</Text>
-            ) : null}
-          </View>
+          </Card>
         ) : null}
 
-        <View style={styles.playersCard}>
-          <Text style={styles.sectionTitle}>Players</Text>
-          {table.players.map((player) => (
-            <PlayerRow key={player.id} player={player} table={table} />
-          ))}
-        </View>
+        <Card>
+          <CardHeader
+            title="Seats"
+            subtitle={`${readyPlayers} ready · ${table.players.length} seated`}
+            action={<Badge label={table.street === 'complete' ? 'Break' : 'Live'} tone="success" />}
+          />
+          <View style={styles.playerList}>
+            {table.players.map((player, index) => (
+              <View key={player.id}>
+                <PlayerSeat player={player} table={table} />
+                {index < table.players.length - 1 ? <Divider /> : null}
+              </View>
+            ))}
+          </View>
+        </Card>
+
+        <View style={styles.bottomSpacer} />
       </ScrollView>
 
       {canRebuy ? (
         <View style={styles.rebuyBar}>
           <Text style={styles.actionHint}>
             {settings.allowRebuys
-              ? `You are out of chips. Rebuy for ${settings.startingStack}.`
+              ? `You are out of chips. Rebuy for ${settings.startingStack.toLocaleString()}.`
               : 'You are out of chips. Rebuys are disabled for this table.'}
           </Text>
           {settings.allowRebuys ? (
-            <ActionButton
-              label={`Rebuy ${settings.startingStack}`}
+            <Button
+              label={`Rebuy ${settings.startingStack.toLocaleString()}`}
               onPress={rebuy}
-              tone="primary"
+              fullWidth
             />
           ) : null}
         </View>
@@ -395,27 +331,42 @@ export default function TableScreen() {
           <Text style={styles.actionHint}>
             {readyPlayers >= 2
               ? 'Hand complete. The next hand starts automatically.'
-              : 'Waiting for another player with chips. Restart to reset stacks.'}
+              : isHost
+                ? 'Waiting for players with chips. Restart to reset stacks.'
+                : 'Waiting for players with chips. The host can restart the game.'}
           </Text>
           {isHost ? (
-            <ActionButton label="Restart game (reset stacks)" onPress={restartGame} tone="primary" />
+            <Button label="Restart game" onPress={restartGame} fullWidth />
           ) : null}
         </View>
       ) : isMyTurn ? (
         <View style={styles.actionBar}>
           <View style={styles.actionRow}>
-            <ActionButton label="Fold" onPress={() => act('fold')} tone="danger" />
-            <ActionButton
-              label={canCheck ? 'Check' : `Call ${callAmount}`}
-              onPress={() => act(canCheck ? 'check' : 'call')}
-              tone="primary"
+            <Button
+              label="Fold"
+              onPress={() => act('fold')}
+              variant="danger"
+              style={styles.actionButton}
             />
-            <ActionButton label="Raise" onPress={openRaise} disabled={!canRaise} />
+            <Button
+              label={canCheck ? 'Check' : `Call ${callAmount.toLocaleString()}`}
+              onPress={() => act(canCheck ? 'check' : 'call')}
+              style={styles.actionButton}
+            />
+            <Button
+              label="Raise"
+              onPress={openRaise}
+              disabled={!canRaise}
+              variant="soft"
+              style={styles.actionButton}
+            />
           </View>
-          <ActionButton
-            label={`All in (${maxRaiseTo})`}
+          <Button
+            label={`All in (${maxRaiseTo.toLocaleString()})`}
             onPress={() => act('all_in')}
             disabled={!me || me.stack === 0}
+            variant="soft"
+            fullWidth
           />
         </View>
       ) : (
@@ -427,350 +378,240 @@ export default function TableScreen() {
                 ? "You're all in. Waiting for the board."
                 : current
                   ? `Waiting for ${current.name}...`
-                  : 'Waiting...'}
+                  : 'Waiting for the next hand...'}
           </Text>
         </View>
       )}
 
-      <Modal
+      <Sheet
         visible={raiseOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setRaiseOpen(false)}
+        onClose={() => setRaiseOpen(false)}
+        title="Raise to"
+        subtitle={`Min ${minRaiseTo.toLocaleString()} · Max ${maxRaiseTo.toLocaleString()}`}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Raise to</Text>
-            <Text style={styles.modalHint}>
-              Min {minRaiseTo} · Max {maxRaiseTo}
-            </Text>
-            <TextInput
-              value={raiseTo}
-              onChangeText={setRaiseTo}
-              keyboardType="number-pad"
-              style={styles.raiseInput}
-              autoFocus
-              selectTextOnFocus
-            />
-            <View style={styles.presetRow}>
-              <ActionButton label="Min" onPress={() => setRaiseTo(String(minRaiseTo))} />
-              <ActionButton label="½ Pot" onPress={() => setRaisePreset(0.5)} />
-              <ActionButton label="Pot" onPress={() => setRaisePreset(1)} />
-              <ActionButton label="All in" onPress={() => setRaiseTo(String(maxRaiseTo))} />
-            </View>
-            <View style={styles.modalActions}>
-              <View style={styles.modalAction}>
-                <SecondaryButton label="Cancel" onPress={() => setRaiseOpen(false)} />
-              </View>
-              <View style={styles.modalAction}>
-                <PrimaryButton label={`Raise to ${raiseTo || '...'}`} onPress={confirmRaise} />
-              </View>
-            </View>
-          </View>
+        <Field
+          label="Amount"
+          value={raiseTo}
+          onChangeText={updateRaiseTo}
+          error={raiseError}
+          keyboardType="number-pad"
+          inputStyle={styles.raiseInput}
+          autoFocus
+          selectTextOnFocus
+        />
+        <View style={styles.presetRow}>
+          <Button
+            label="Min"
+            onPress={() => updateRaiseTo(String(minRaiseTo))}
+            variant="soft"
+            size="sm"
+            style={styles.presetButton}
+          />
+          <Button
+            label="½ Pot"
+            onPress={() => setRaisePreset(0.5)}
+            variant="soft"
+            size="sm"
+            style={styles.presetButton}
+          />
+          <Button
+            label="Pot"
+            onPress={() => setRaisePreset(1)}
+            variant="soft"
+            size="sm"
+            style={styles.presetButton}
+          />
+          <Button
+            label="All in"
+            onPress={() => updateRaiseTo(String(maxRaiseTo))}
+            variant="soft"
+            size="sm"
+            style={styles.presetButton}
+          />
         </View>
-      </Modal>
+        <View style={styles.modalActions}>
+          <Button
+            label="Cancel"
+            onPress={() => setRaiseOpen(false)}
+            variant="secondary"
+            style={styles.modalAction}
+          />
+          <Button
+            label={`Raise to ${raiseTo || '...'}`}
+            onPress={confirmRaise}
+            style={styles.modalAction}
+          />
+        </View>
+      </Sheet>
 
-      <Modal
+      <Sheet
         visible={chatOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setChatOpen(false)}
+        onClose={() => setChatOpen(false)}
+        title="Table chat"
+        subtitle="Keep it friendly."
+        style={styles.chatSheet}
+        bodyStyle={styles.chatBody}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, styles.chatModal]}>
-            <View style={styles.chatHeader}>
-              <Text style={styles.modalTitle}>Table chat</Text>
-              <Pressable accessibilityRole="button" onPress={() => setChatOpen(false)}>
-                <Text style={styles.closeText}>Close</Text>
-              </Pressable>
-            </View>
-            <ScrollView style={styles.chatList} contentContainerStyle={styles.chatListContent}>
-              {chat.length === 0 ? (
-                <Text style={styles.chatEmpty}>Say hello to the table.</Text>
-              ) : (
-                chat.map((message) => (
-                  <View key={message.id} style={styles.chatRow}>
-                    <Text style={styles.chatName}>{message.playerName}</Text>
-                    <Text style={styles.chatText}>{message.text}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-            <View style={styles.chatInputRow}>
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                placeholder="Message..."
-                placeholderTextColor={colors.muted}
-                maxLength={200}
-                style={styles.chatInput}
-                onSubmitEditing={handleSend}
-                returnKeyType="send"
-              />
-              <Pressable accessibilityRole="button" onPress={handleSend} style={styles.sendButton}>
-                <Text style={styles.sendLabel}>Send</Text>
-              </Pressable>
-            </View>
-          </View>
+        <ScrollView
+          style={styles.chatList}
+          contentContainerStyle={styles.chatListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {chat.length === 0 ? (
+            <Text style={styles.chatEmpty}>Say hello to the table.</Text>
+          ) : (
+            chat.map((message) => (
+              <View key={message.id} style={styles.chatRow}>
+                <Text style={styles.chatName}>{message.playerName}</Text>
+                <Text style={styles.chatText}>{message.text}</Text>
+              </View>
+            ))
+          )}
+        </ScrollView>
+        <View style={styles.chatInputRow}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Message..."
+            placeholderTextColor={colors.muted}
+            maxLength={200}
+            style={styles.chatInput}
+            onSubmitEditing={handleSend}
+            returnKeyType="send"
+          />
+          <Button label="Send" onPress={handleSend} size="sm" disabled={!draft.trim()} />
         </View>
-      </Modal>
-    </SafeAreaView>
+      </Sheet>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+    backgroundColor: colors.backgroundAlt,
+  },
+  headerText: {
+    flex: 1,
+    gap: 1,
   },
   headerLabel: {
+    ...type.label,
     color: colors.accent,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 2,
   },
-  headerMeta: {
-    color: colors.muted,
-    fontSize: 12,
-    marginTop: 2,
+  headerTitle: {
+    ...type.small,
+    color: colors.textDim,
+    fontFamily: fonts.headingMedium,
   },
   headerActions: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
   },
-  headerButton: {
-    paddingHorizontal: spacing.sm,
+  headerLink: {
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
   },
-  headerButtonText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
+  headerLinkText: {
+    ...type.small,
+    color: colors.accent,
+    fontFamily: fonts.headingMedium,
   },
   leaveText: {
     color: colors.danger,
   },
+  scroll: {
+    flex: 1,
+  },
   content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     padding: spacing.lg,
     gap: spacing.md,
-    paddingBottom: spacing.xl,
   },
   boardCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
     gap: spacing.md,
+    overflow: 'hidden',
   },
-  boardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  potLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 2,
-  },
-  potValue: {
-    color: colors.accent,
-    fontSize: 30,
-    fontWeight: '800',
-  },
-  blindsBlock: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  blindsText: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  communityRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    justifyContent: 'center',
-  },
-  card: {
-    width: 42,
-    height: 58,
-    borderRadius: 7,
-    backgroundColor: '#F4F7F2',
+  boardSigil: {
+    position: 'absolute',
+    top: 64,
+    left: '50%',
+    width: 158,
+    height: 158,
+    marginLeft: -79,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#D0D7CE',
+    borderColor: 'rgba(198, 161, 91, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardSmall: {
-    width: 30,
+  boardSigilDiamond: {
+    width: 42,
     height: 42,
-    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 161, 91, 0.16)',
+    transform: [{ rotate: '45deg' }],
   },
-  cardEmpty: {
-    backgroundColor: 'transparent',
-    borderStyle: 'dashed',
-    borderColor: colors.border,
+  boardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  cardBack: {
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.accent,
+  boardMeta: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
   },
-  cardBackMark: {
-    color: colors.accent,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  cardBackMarkSmall: {
-    fontSize: 14,
-  },
-  cardRank: {
-    color: '#111111',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  cardRankSmall: {
-    fontSize: 13,
-  },
-  cardSuit: {
-    color: '#111111',
-    fontSize: 16,
-    marginTop: -2,
-  },
-  cardSuitSmall: {
-    fontSize: 12,
-    marginTop: -1,
-  },
-  cardRed: {
-    color: '#C0392B',
+  communityRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   turnLine: {
+    ...type.small,
     color: colors.muted,
-    fontSize: 13,
     textAlign: 'center',
   },
   turnLineMine: {
     color: colors.success,
-    fontWeight: '700',
+    fontFamily: fonts.headingMedium,
   },
   error: {
+    ...type.small,
     color: colors.danger,
-    fontSize: 13,
+    textAlign: 'center',
   },
-  resultCard: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  resultTitle: {
-    color: colors.accent,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  resultLine: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  resultSub: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  playersCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: spacing.xs,
-  },
-  playerRow: {
+  winnerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderBottomColor: colors.border,
-  },
-  playerRowActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceAlt,
-  },
-  playerRowFolded: {
-    opacity: 0.5,
-  },
-  playerInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     flexWrap: 'wrap',
-    gap: spacing.xs,
   },
-  playerName: {
+  winnerName: {
+    ...type.bodyStrong,
     color: colors.text,
-    fontSize: 15,
-    fontWeight: '700',
+    flex: 1,
   },
-  badge: {
-    color: colors.muted,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  dealerBadge: {
-    color: colors.accentText,
-    backgroundColor: colors.accent,
-    borderRadius: 8,
-    overflow: 'hidden',
-    paddingHorizontal: 5,
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  allInBadge: {
+  winnerAmount: {
+    ...type.bodyStrong,
     color: colors.accent,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
   },
-  offlineBadge: {
-    color: colors.danger,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  playerMeta: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  holeRow: {
-    flexDirection: 'row',
+  playerList: {
     gap: spacing.xs,
+  },
+  bottomSpacer: {
+    height: spacing.xs,
   },
   rebuyBar: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -792,82 +633,22 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  actionPrimary: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  actionDanger: {
-    borderColor: colors.danger,
-  },
-  actionLabel: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  actionPrimaryLabel: {
-    color: colors.accentText,
-  },
-  actionDangerLabel: {
-    color: colors.danger,
   },
   actionHint: {
+    ...type.small,
     color: colors.muted,
-    fontSize: 13,
     textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.8,
-  },
-  disabled: {
-    opacity: 0.35,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  modalTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  modalHint: {
-    color: colors.muted,
-    fontSize: 12,
-  },
   raiseInput: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '700',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    ...type.h2,
     textAlign: 'center',
   },
   presetRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
+  },
+  presetButton: {
+    flex: 1,
   },
   modalActions: {
     flexDirection: 'row',
@@ -876,18 +657,11 @@ const styles = StyleSheet.create({
   modalAction: {
     flex: 1,
   },
-  chatModal: {
-    height: '70%',
+  chatSheet: {
+    height: '72%',
   },
-  chatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  closeText: {
-    color: colors.accent,
-    fontSize: 13,
-    fontWeight: '700',
+  chatBody: {
+    flex: 1,
   },
   chatList: {
     flex: 1,
@@ -897,21 +671,21 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   chatEmpty: {
+    ...type.small,
     color: colors.muted,
-    fontSize: 13,
   },
   chatRow: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   chatName: {
+    ...type.small,
     color: colors.accent,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.headingMedium,
   },
   chatText: {
+    ...type.small,
     color: colors.text,
-    fontSize: 14,
     flexShrink: 1,
   },
   chatInputRow: {
@@ -921,42 +695,15 @@ const styles = StyleSheet.create({
   },
   chatInput: {
     flex: 1,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.sm,
+    minHeight: 46,
+    backgroundColor: colors.backgroundAlt,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     color: colors.text,
-    fontSize: 15,
+    fontFamily: fonts.body,
+    fontSize: 16,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-  },
-  sendButton: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 11,
-  },
-  sendLabel: {
-    color: colors.accentText,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  standalone: {
-    flex: 1,
-    padding: spacing.lg,
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  standaloneAction: {
-    marginTop: spacing.md,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  emptyText: {
-    color: colors.muted,
-    fontSize: 14,
+    paddingVertical: spacing.sm,
   },
 });

@@ -296,6 +296,86 @@ Busted players can now buy back in, and seats survive app restarts.
 
 ---
 
+## 2026-12-07 — Phase 9: Swappable UI system + browser QA
+
+Rebuilt the mobile screens around shared design tokens and reusable primitives,
+then exercised the complete multiplayer flow in Chromium and fixed the runtime,
+responsive, and accessibility issues found.
+
+### Added
+
+- Expanded `apps/mobile/src/theme.ts` with shared color, spacing, radius,
+  typography, shadow, and layout tokens.
+- Replaced the single `components/ui.tsx` file with primitives under
+  `components/ui/`: buttons, cards, fields, screens, sheets, badges, avatars,
+  stats, empty states, and connection indicators.
+- Added `components/game/PlayingCard.tsx` and `PlayerSeat.tsx`.
+- Added `lib/confirm.ts` for cross-platform confirmations and a web-only session
+  storage fallback in `lib/session.ts`.
+- Added `QA.md` with browser coverage, resolved issues, verification results, and
+  remaining native-testing limitations.
+
+### Changed
+
+- Redesigned home, create, join, lobby, and table screens using the shared
+  primitives; raise and chat use reusable bottom sheets.
+- Added accessible input labels, removed horizontal overflow, unmounted hidden
+  sheets, and aligned Expo Router's navigation theme with the dark app palette.
+- Added safe share fallbacks, inline raise validation, readable disabled states,
+  and accurate rebuy/waiting copy.
+- Installed local design/release/QA skills under `.opencode/skills/` and used the
+  design QA source and rendered audits during verification.
+
+### Verification
+
+- Two-client browser E2E: create → join → lobby chat → start → table chat →
+  raise validation → full hand/showdown → reload/session resume, with no console
+  or page errors.
+- Rebuy browser E2E: all-in bust → rebuy → stack restored to 100.
+- Host kick, table leave, lobby leave, and unsupported web share behavior passed.
+- Design QA source lint: CLEAN (24 files). Rendered home/create/join audits:
+  CLEAN at tested mobile widths.
+- `npm run typecheck`, `npm run lint`, `npm test` (19/19), `expo-doctor` 20/20,
+  Android export (3.7 MB HBC), and `npm audit` (0 vulnerabilities) all passed.
+- Native app-restart persistence still needs a physical device/emulator run.
+
+---
+
+## 2026-12-07 — Phase 10: Candlelit gothic theme
+
+Reskinned the app from casino green to a reference-inspired gothic style while
+preserving the screen layouts, component APIs, and multiplayer behavior.
+
+### Added
+
+- Cinzel display and EB Garamond body fonts, loaded with `expo-font` and splash
+  coordination. Individual font-module imports bundle only the six used faces.
+- Cropped/optimized A♠ and K♥ preview artwork under `assets/cards/`; live hands
+  continue using the shared programmatic `PlayingCard` component.
+- Geometric brass ornaments for the home preview and oxblood table felt.
+
+### Changed
+
+- Reworked theme tokens around charcoal walnut, oxblood velvet, antique brass,
+  warm ivory, and parchment cards; reduced corner radii for a carved-frame look.
+- Restyled shared buttons, cards, fields, sheets, badges, avatars, brand marks,
+  player seats, and playing cards with the new palette and typography.
+- Updated home, create, join, lobby, and table screens to use the gothic system.
+- Replaced decorative spade text with non-text ornaments and increased disabled
+  button opacity to preserve accessibility contrast.
+
+### Verification
+
+- Full two-client browser E2E passed with the gothic UI: create/join/chat/start,
+  raise validation, showdown, and reload/session resume, with no browser errors.
+- All-in bust/rebuy UI E2E passed.
+- Design QA source lint CLEAN; rendered home/create/join audits CLEAN at tested
+  mobile widths.
+- `npm run typecheck`, `npm run lint`, `npm test` (19/19), `expo-doctor` 20/20,
+  Android export (3.7 MB HBC), and `npm audit` (0 vulnerabilities) all passed.
+
+---
+
 ## Verification snapshot
 
 | Check | Result |
@@ -309,7 +389,10 @@ Busted players can now buy back in, and seats survive app restarts.
 | Two-client socket E2E | create/join/chat/kick/start passing |
 | Two-client gameplay E2E | streets/showdown/reconnect/restart passing |
 | Two-client rebuy E2E | bust → rebuy → stack restored, `not_busted` rejected |
-| Session persistence | implemented + typechecked; device restart check pending |
+| Redesigned UI browser E2E | lobby/table/chat/raise/showdown/rebuy passing |
+| Gothic theme browser E2E | gameplay/showdown/session resume passing; no browser errors |
+| Session persistence | web reload resume passing; native restart check pending |
+| Design QA source + rendered audits | CLEAN at tested mobile widths |
 | `npm audit` | 0 vulnerabilities |
 
 ---
@@ -331,17 +414,19 @@ Busted players can now buy back in, and seats survive app restarts.
 
 ---
 
-## File map (Phase 7)
+## File map (Phase 10)
 
 ```
 apps/
 ├─ mobile/
 │  ├─ app.json, eas.json, eslint.config.js, tsconfig.json
+│  ├─ assets/cards/ (home preview artwork)
 │  └─ src/
 │     ├─ app/_layout.tsx, index.tsx, create.tsx, join.tsx,
 │     │  lobby/[pin].tsx, table/[pin].tsx
-│     ├─ components/ui.tsx
-│     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts
+│     ├─ components/ui/ (shared primitives)
+│     ├─ components/game/ (PlayingCard, PlayerSeat)
+│     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts, lib/confirm.ts
 │     ├─ store/room.ts
 │     └─ theme.ts
 └─ server/

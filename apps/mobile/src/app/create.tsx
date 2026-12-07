@@ -1,10 +1,17 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Field, PrimaryButton } from '@/components/ui';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Button,
+  Card,
+  CardHeader,
+  Divider,
+  Field,
+  Page,
+  Stat,
+} from '@/components/ui';
 import { useRoomStore } from '@/store/room';
-import { colors, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 
 export default function CreateRoomScreen() {
   const router = useRouter();
@@ -23,16 +30,19 @@ export default function CreateRoomScreen() {
     clearError();
   }, [clearError]);
 
+  const stack = Math.max(100, Number(startingStack) || 1000);
+  const big = Math.max(2, Number(bigBlind) || 10);
+  const seats = Math.min(9, Math.max(2, Number(maxPlayers) || 6));
+
   const handleCreate = async () => {
     const trimmed = name.trim();
     if (!trimmed || pending) return;
 
-    const big = Math.max(2, Number(bigBlind) || 10);
     const pin = await createRoom(trimmed, {
-      startingStack: Math.max(100, Number(startingStack) || 1000),
+      startingStack: stack,
       bigBlind: big,
       smallBlind: Math.max(1, Math.round(big / 2)),
-      maxPlayers: Math.min(9, Math.max(2, Number(maxPlayers) || 6)),
+      maxPlayers: seats,
       allowRebuys,
     });
 
@@ -42,40 +52,59 @@ export default function CreateRoomScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>Set up your table</Text>
-        <Text style={styles.sub}>
-          You will be the host. Share the PIN once the room is created.
+    <Page edges={['bottom']}>
+      <View style={styles.intro}>
+        <Text style={styles.eyebrow}>NEW TABLE</Text>
+        <Text style={styles.title}>Set the stakes</Text>
+        <Text style={styles.lede}>
+          You will be the host. Share the PIN once the room is live.
         </Text>
+      </View>
 
+      <Card>
+        <CardHeader
+          title="Your seat"
+          subtitle="This name is shown to everyone at the table."
+        />
         <Field
-          label="Your name"
+          label="Display name"
           value={name}
           onChangeText={setName}
           placeholder="e.g. Ace"
           maxLength={20}
           autoCapitalize="words"
+          hint="2-20 characters. Keep it friendly."
+        />
+        <Divider />
+        <CardHeader
+          title="Table rules"
+          subtitle="Blinds and stack are locked when the first hand starts."
         />
         <Field
           label="Starting stack"
           value={startingStack}
           onChangeText={setStartingStack}
           keyboardType="number-pad"
+          hint="Every player starts with this many chips."
         />
-        <Field
-          label="Big blind"
-          value={bigBlind}
-          onChangeText={setBigBlind}
-          keyboardType="number-pad"
-        />
-        <Field
-          label="Max players (2-9)"
-          value={maxPlayers}
-          onChangeText={setMaxPlayers}
-          keyboardType="number-pad"
-        />
-
+        <View style={styles.grid}>
+          <Field
+            label="Big blind"
+            value={bigBlind}
+            onChangeText={setBigBlind}
+            keyboardType="number-pad"
+            containerStyle={styles.gridItem}
+            hint={`Small blind ${Math.max(1, Math.round(big / 2))}`}
+          />
+          <Field
+            label="Seats"
+            value={maxPlayers}
+            onChangeText={setMaxPlayers}
+            keyboardType="number-pad"
+            containerStyle={styles.gridItem}
+            hint="2 to 9 players"
+          />
+        </View>
         <View style={styles.toggleRow}>
           <View style={styles.toggleText}>
             <Text style={styles.toggleLabel}>Allow rebuys</Text>
@@ -87,40 +116,57 @@ export default function CreateRoomScreen() {
             value={allowRebuys}
             onValueChange={setAllowRebuys}
             trackColor={{ false: colors.border, true: colors.accent }}
+            thumbColor={allowRebuys ? colors.accentText : colors.muted}
           />
         </View>
+      </Card>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Card variant="accent">
+        <View style={styles.summaryRow}>
+          <Stat label="Blinds" value={`${Math.max(1, Math.round(big / 2))}/${big}`} />
+          <Stat label="Stack" value={stack.toLocaleString()} align="center" />
+          <Stat label="Seats" value={seats} align="right" />
+        </View>
+      </Card>
 
-        <PrimaryButton
-          label={pending ? 'Creating...' : 'Create room'}
-          onPress={handleCreate}
-          disabled={!name.trim() || pending}
-        />
-      </ScrollView>
-    </SafeAreaView>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <Button
+        label={pending ? 'Creating table...' : 'Create table'}
+        onPress={handleCreate}
+        disabled={!name.trim() || pending}
+        size="lg"
+        fullWidth
+      />
+      <Text style={styles.finePrint}>
+        Play money only. Chips have no cash value.
+      </Text>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
+  intro: {
+    gap: spacing.xs,
   },
-  content: {
-    padding: spacing.lg,
+  eyebrow: {
+    ...type.label,
+    color: colors.accent,
   },
-  heading: {
+  title: {
+    ...type.h1,
     color: colors.text,
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: spacing.xs,
   },
-  sub: {
+  lede: {
+    ...type.body,
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: spacing.lg,
+  },
+  grid: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  gridItem: {
+    flex: 1,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -128,29 +174,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
     backgroundColor: colors.surfaceAlt,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.md,
   },
   toggleText: {
     flex: 1,
     gap: 2,
   },
   toggleLabel: {
+    ...type.bodyStrong,
     color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
   },
   toggleHint: {
+    ...type.caption,
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 17,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
   error: {
+    ...type.small,
     color: colors.danger,
-    fontSize: 14,
-    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  finePrint: {
+    ...type.caption,
+    color: colors.muted,
+    textAlign: 'center',
   },
 });

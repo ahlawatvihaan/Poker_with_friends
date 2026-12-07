@@ -13,6 +13,8 @@
     "doctor": "expo-doctor"
   },
   "dependencies": {
+    "@expo-google-fonts/cinzel": "^0.4.2",
+    "@expo-google-fonts/eb-garamond": "^0.4.3",
     "@expo/ui": "~58.1.0",
     "@poker/protocol": "*",
     "expo": "~58.1.1",

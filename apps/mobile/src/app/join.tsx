@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Field, PrimaryButton } from '@/components/ui';
+import { Button, Card, CardHeader, Field, Page } from '@/components/ui';
 import { useRoomStore } from '@/store/room';
-import { colors, spacing } from '@/theme';
+import { colors, fonts, spacing, type } from '@/theme';
 
 export default function JoinRoomScreen() {
   const router = useRouter();
@@ -32,11 +31,20 @@ export default function JoinRoomScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <View style={styles.content}>
-        <Text style={styles.heading}>Join a table</Text>
-        <Text style={styles.sub}>Enter the 6-digit PIN your host shared with you.</Text>
+    <Page edges={['bottom']}>
+      <View style={styles.intro}>
+        <Text style={styles.eyebrow}>YOU HAVE A PIN</Text>
+        <Text style={styles.title}>Join the table</Text>
+        <Text style={styles.lede}>
+          Enter the six-digit code from your host and pick a name.
+        </Text>
+      </View>
 
+      <Card>
+        <CardHeader
+          title="Room details"
+          subtitle="The PIN is six digits. Ask the host if you only have five."
+        />
         <Field
           label="Room PIN"
           value={pin}
@@ -44,57 +52,74 @@ export default function JoinRoomScreen() {
           placeholder="000000"
           keyboardType="number-pad"
           maxLength={6}
-          style={styles.pinInput}
+          inputStyle={styles.pinInput}
         />
         <Field
-          label="Your name"
+          label="Display name"
           value={name}
           onChangeText={setName}
           placeholder="e.g. Queen"
           maxLength={20}
           autoCapitalize="words"
+          hint="This is the name everyone will see."
         />
+      </Card>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Card variant="muted">
+        <Text style={styles.noteTitle}>First time here?</Text>
+        <Text style={styles.noteText}>
+          You do not need an account. Your host creates the room, then you join
+          with the PIN.
+        </Text>
+      </Card>
 
-        <PrimaryButton
-          label={pending ? 'Joining...' : 'Join room'}
-          onPress={handleJoin}
-          disabled={!canJoin}
-        />
-      </View>
-    </SafeAreaView>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <Button
+        label={pending ? 'Joining table...' : 'Join table'}
+        onPress={handleJoin}
+        disabled={!canJoin}
+        size="lg"
+        fullWidth
+      />
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
+  intro: {
+    gap: spacing.xs,
   },
-  content: {
-    padding: spacing.lg,
+  eyebrow: {
+    ...type.label,
+    color: colors.accent,
   },
-  heading: {
+  title: {
+    ...type.h1,
     color: colors.text,
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: spacing.xs,
   },
-  sub: {
+  lede: {
+    ...type.body,
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: spacing.lg,
   },
   pinInput: {
-    fontSize: 28,
+    fontFamily: fonts.heading,
+    fontSize: 30,
+    lineHeight: 40,
     letterSpacing: 8,
     textAlign: 'center',
   },
+  noteTitle: {
+    ...type.bodyStrong,
+    color: colors.text,
+  },
+  noteText: {
+    ...type.small,
+    color: colors.muted,
+  },
   error: {
+    ...type.small,
     color: colors.danger,
-    fontSize: 14,
-    marginBottom: spacing.md,
+    textAlign: 'center',
   },
 });
