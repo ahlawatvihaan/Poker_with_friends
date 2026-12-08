@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme';
 
-export type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
+export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -52,6 +52,11 @@ const styles = StyleSheet.create({
   neutralText: {
     color: colors.textDim,
   },
+  xs: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+  },
   sm: {
     width: 30,
     height: 30,
@@ -72,6 +77,9 @@ const styles = StyleSheet.create({
     height: 58,
     borderRadius: radius.pill,
   },
+  xsText: {
+    fontSize: 9,
+  },
   smText: {
     fontSize: 11,
   },
@@ -87,6 +95,7 @@ const styles = StyleSheet.create({
 });
 
 const sizeStyles = {
+  xs: styles.xs,
   sm: styles.sm,
   md: styles.md,
   lg: styles.lg,
@@ -94,6 +103,7 @@ const sizeStyles = {
 } as const;
 
 const sizeTextStyles = {
+  xs: styles.xsText,
   sm: styles.smText,
   md: styles.mdText,
   lg: styles.lgText,

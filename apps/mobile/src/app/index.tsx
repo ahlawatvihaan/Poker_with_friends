@@ -14,13 +14,20 @@ import { PlayingCard } from '@/components/game';
 import { useRoomStore } from '@/store/room';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
+const TABLE_SOURCE = require('../../assets/table/table.jpg');
+
 function TablePreview() {
   return (
     <View style={styles.preview}>
-      <View style={styles.feltOval}>
-        <View pointerEvents="none" style={styles.previewSigil}>
-          <View style={styles.previewSigilDiamond} />
-        </View>
+      <View style={styles.previewStage}>
+        <Image
+          source={TABLE_SOURCE}
+          contentFit="cover"
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+        />
+        <View pointerEvents="none" style={styles.previewTint} />
+
         <View style={styles.previewTop}>
           <View style={styles.potBadge}>
             <Text style={styles.potLabel}>POT</Text>
@@ -32,24 +39,25 @@ function TablePreview() {
             <View style={[styles.chip, styles.chipDark]} />
           </View>
         </View>
-        <View style={styles.community}>
-          <Image
-            source={require('../../assets/cards/ace-spades.jpg')}
-            style={styles.artCard}
-            contentFit="cover"
-            accessibilityLabel="Ace of spades"
-          />
-          <Image
-            source={require('../../assets/cards/king-hearts.jpg')}
-            style={styles.artCard}
-            contentFit="cover"
-            accessibilityLabel="King of hearts"
-          />
-          <PlayingCard faceDown size="md" />
-          <PlayingCard faceDown size="md" />
-          <PlayingCard faceDown size="md" />
+
+        <View style={styles.previewSeat}>
+          <View style={styles.previewSeatAvatar}>
+            <Text style={styles.previewSeatInitials}>CR</Text>
+          </View>
+          <Text style={styles.previewSeatName}>Crow</Text>
         </View>
-        <Text style={styles.previewCaption}>Your table. Your crew. Your rules.</Text>
+
+        <View style={styles.community}>
+          <PlayingCard card="As" size="md" rotate={-3} />
+          <PlayingCard card="Kh" size="md" rotate={-1} />
+          <PlayingCard faceDown size="md" rotate={2} />
+        </View>
+
+        <View style={styles.previewFooter}>
+          <Text style={styles.previewCaption}>
+            Your table. Your crew. Your rules.
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -220,36 +228,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  feltOval: {
-    borderRadius: radius.lg,
-    backgroundColor: colors.felt,
+  previewStage: {
+    aspectRatio: 16 / 9,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    padding: spacing.lg,
-    gap: spacing.md,
+    backgroundColor: colors.feltDark,
     overflow: 'hidden',
   },
-  previewSigil: {
+  previewTint: {
     position: 'absolute',
-    top: 42,
-    left: '50%',
-    width: 150,
-    height: 150,
-    marginLeft: -75,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 161, 91, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewSigilDiamond: {
-    width: 42,
-    height: 42,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 161, 91, 0.16)',
-    transform: [{ rotate: '45deg' }],
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(6, 4, 7, 0.16)',
   },
   previewTop: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    right: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -258,12 +257,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: spacing.xs,
-    backgroundColor: 'rgba(12, 9, 13, 0.62)',
+    backgroundColor: 'rgba(12, 9, 13, 0.72)',
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingVertical: 2,
   },
   potLabel: {
     ...type.label,
@@ -278,11 +277,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chip: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 2,
-    marginLeft: -6,
+    marginLeft: -5,
   },
   chipGold: {
     backgroundColor: colors.accent,
@@ -296,20 +295,59 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     borderColor: colors.borderStrong,
   },
+  previewSeat: {
+    position: 'absolute',
+    top: '7%',
+    left: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.plaqueBorder,
+    backgroundColor: colors.plaque,
+    transform: [{ translateX: -38 }],
+  },
+  previewSeatAvatar: {
+    width: 18,
+    height: 18,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewSeatInitials: {
+    fontFamily: fonts.heading,
+    fontSize: 7,
+    letterSpacing: 0.4,
+    color: colors.textDim,
+  },
+  previewSeatName: {
+    fontFamily: fonts.headingMedium,
+    fontSize: 10,
+    color: colors.text,
+  },
   community: {
+    position: 'absolute',
+    top: '38%',
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing.xs,
   },
-  artCard: {
-    width: 44,
-    height: 63,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.card,
-    overflow: 'hidden',
+  previewFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(6, 4, 7, 0.66)',
   },
   previewCaption: {
     ...type.caption,

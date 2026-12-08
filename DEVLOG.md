@@ -376,6 +376,53 @@ preserving the screen layouts, component APIs, and multiplayer behavior.
 
 ---
 
+## 2026-12-08 — Phase 11: Landscape gothic table
+
+Rebuilt the game screen as a full-screen landscape table inspired by the
+supplied render, while keeping every non-table screen portrait and preserving
+the existing multiplayer flows.
+
+### Added
+
+- `assets/table/table.jpg` — the supplied table render keyed off its studio
+  backdrop, composited over a blurred/darkened version of the same scene with a
+  contact shadow and warm haze.
+- `assets/table/card-back.png` — a card back built from the table's central
+  brass medallion on a near-black field.
+- `components/game/TableStage.tsx` — landscape stage, elliptical seat rim,
+  community/hero cards, pot, chip stacks, and candle glows.
+- `components/game/SeatPlaque.tsx` — accessible player plaques with avatar,
+  stack, bet, action, turn timer, dealer badge, and a dense hero variant.
+- `components/game/ChipStack.tsx` and `components/game/CandleGlow.tsx`.
+- Per-screen `orientation: 'landscape'` for the table route and
+  `ios.requireFullScreen` for iPad rotation.
+
+### Changed
+
+- `PlayingCard` now renders gothic faces in code and gains `xxs`/`xs` sizes for
+  crowded tables; the face-down state uses the medallion card back.
+- Rebuilt `app/table/[pin].tsx` around the landscape stage: floating header,
+  seats, pot, turn glow, action bar, result overlay, rebuy prompt, raise/chat
+  sheets, and a right-side seats panel.
+- The home preview now uses the table render and programmatic cards instead of
+  the old cropped card images.
+- Added compact table, sheet, and panel geometry for 320 px-tall landscape
+  viewports; the hero plaque is dense and sits above the hero cards.
+
+### Verification
+
+- Playwright renders at 844×390, 568×320, and 932×430: heads-up preflop/turn,
+  showdown, nine-seat preflop/flop, seats/chat/raise panels, and rebuy.
+- Two-client E2E still passes: create/join/chat/start, raise, showdown, web
+  reload/session resume, leave, and host kick.
+- Rebuy E2E still passes: all-in bust → rebuy restores the starting stack.
+- `npm run typecheck`, `npm run lint`, `npm test` (19/19), `expo-doctor` 20/20,
+  Android export (3.8 MB HBC), and `npm audit` (0 vulnerabilities) all pass.
+- Native landscape orientation, safe areas, and sound still need a physical
+  device/emulator pass.
+
+---
+
 ## Verification snapshot
 
 | Check | Result |
@@ -384,13 +431,16 @@ preserving the screen layouts, component APIs, and multiplayer behavior.
 | `npm run typecheck` (all workspaces) | passing |
 | `npm run lint` (mobile) | passing |
 | `npx expo-doctor` (mobile) | 20/20 checks passing |
-| `npx expo export --platform android` | bundle succeeded (3.7 MB HBC) |
+| `npx expo export --platform android` | bundle succeeded (3.8 MB HBC) |
 | Server `GET /health` | 200 OK |
 | Two-client socket E2E | create/join/chat/kick/start passing |
 | Two-client gameplay E2E | streets/showdown/reconnect/restart passing |
 | Two-client rebuy E2E | bust → rebuy → stack restored, `not_busted` rejected |
 | Redesigned UI browser E2E | lobby/table/chat/raise/showdown/rebuy passing |
 | Gothic theme browser E2E | gameplay/showdown/session resume passing; no browser errors |
+| Landscape table renders | 844×390, 568×320, 932×430 passing |
+| Nine-seat landscape render | preflop and flop at all three sizes passing |
+| Layout panels | seats/chat/raise/result/rebuy at 844×390 and 568×320 passing |
 | Session persistence | web reload resume passing; native restart check pending |
 | Design QA source + rendered audits | CLEAN at tested mobile widths |
 | `npm audit` | 0 vulnerabilities |
@@ -414,18 +464,20 @@ preserving the screen layouts, component APIs, and multiplayer behavior.
 
 ---
 
-## File map (Phase 10)
+## File map (Phase 11)
 
 ```
 apps/
 ├─ mobile/
 │  ├─ app.json, eas.json, eslint.config.js, tsconfig.json
-│  ├─ assets/cards/ (home preview artwork)
+│  ├─ assets/cards/ (retained reference crops)
+│  ├─ assets/table/ (table.jpg, card-back.png)
 │  └─ src/
 │     ├─ app/_layout.tsx, index.tsx, create.tsx, join.tsx,
 │     │  lobby/[pin].tsx, table/[pin].tsx
 │     ├─ components/ui/ (shared primitives)
-│     ├─ components/game/ (PlayingCard, PlayerSeat)
+│     ├─ components/game/ (TableStage, SeatPlaque, PlayingCard,
+│     │  ChipStack, CandleGlow, PlayerSeat)
 │     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts, lib/confirm.ts
 │     ├─ store/room.ts
 │     └─ theme.ts

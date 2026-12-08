@@ -10,7 +10,8 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.pokerwithfriends.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "requireFullScreen": true
     },
     "android": {
       "package": "com.pokerwithfriends.app",
@@ -32,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#08130D",
+          "backgroundColor": "#050305",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

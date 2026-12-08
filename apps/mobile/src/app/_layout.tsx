@@ -59,11 +59,26 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.background },
           }}
         >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="create" options={{ title: 'New Table' }} />
-          <Stack.Screen name="join" options={{ title: 'Join Table' }} />
-          <Stack.Screen name="lobby/[pin]" options={{ headerShown: false }} />
-          <Stack.Screen name="table/[pin]" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="index"
+            options={{ headerShown: false, orientation: 'portrait' }}
+          />
+          <Stack.Screen
+            name="create"
+            options={{ title: 'New Table', orientation: 'portrait' }}
+          />
+          <Stack.Screen
+            name="join"
+            options={{ title: 'Join Table', orientation: 'portrait' }}
+          />
+          <Stack.Screen
+            name="lobby/[pin]"
+            options={{ headerShown: false, orientation: 'portrait' }}
+          />
+          <Stack.Screen
+            name="table/[pin]"
+            options={{ headerShown: false, orientation: 'landscape' }}
+          />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>
