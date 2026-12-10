@@ -21,6 +21,7 @@ import {
   Sheet,
 } from '@/components/ui';
 import { PlayerSeat, TableStage } from '@/components/game';
+import { useTableSounds } from '@/hooks/useTableSounds';
 import { confirmAction } from '@/lib/confirm';
 import type { PlayerAction } from '@poker/protocol';
 import { useRoomStore } from '@/store/room';
@@ -125,6 +126,8 @@ export default function TableScreen() {
   const restartGame = useRoomStore((state) => state.restartGame);
   const rebuy = useRoomStore((state) => state.rebuy);
   const playerAction = useRoomStore((state) => state.playerAction);
+
+  useTableSounds(table);
 
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [raiseTo, setRaiseTo] = useState('');

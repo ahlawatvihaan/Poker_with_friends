@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -23,6 +23,7 @@ import {
   Stat,
 } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
+import { playCue } from '@/lib/sound';
 import { useRoomStore } from '@/store/room';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
@@ -45,6 +46,14 @@ export default function LobbyScreen() {
   const startGame = useRoomStore((state) => state.startGame);
 
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const wasInGame = useRef(status === 'in_game');
+
+  useEffect(() => {
+    if (status === 'in_game' && !wasInGame.current) {
+      playCue('shuffle');
+    }
+    wasInGame.current = status === 'in_game';
+  }, [status]);
 
   useEffect(() => {
     if (status === 'in_game' && roomPin) {

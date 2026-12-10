@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startRoomSync } from '@/lib/room-sync';
+import { initSound } from '@/lib/sound';
 import { colors, fonts } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -39,6 +40,10 @@ export default function RootLayout() {
   });
 
   useEffect(() => startRoomSync(), []);
+
+  useEffect(() => {
+    initSound();
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
