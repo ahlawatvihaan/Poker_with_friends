@@ -182,6 +182,20 @@ describe('deriveSoundCues', () => {
     ).toEqual(['lose']);
   });
 
+  it('plays chips when a busted player rebuys', () => {
+    const before = table({
+      street: 'complete',
+      result: result('other'),
+      players: [player({ id: 'me', seat: 0, stack: 0, folded: true })],
+    });
+    const after = table({
+      street: 'complete',
+      result: result('other'),
+      players: [player({ id: 'me', seat: 0, stack: 1000, folded: true })],
+    });
+    expect(deriveSoundCues(before, after)).toEqual(['chip']);
+  });
+
   it('chimes when the turn passes to you', () => {
     expect(
       deriveSoundCues(

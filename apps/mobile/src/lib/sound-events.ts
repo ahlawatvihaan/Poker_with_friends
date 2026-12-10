@@ -69,6 +69,18 @@ export function deriveSoundCues(
     if (betIncreased) cues.push('chip');
   }
 
+  // A busted player buying back in, usually from the hand-result screen.
+  const resultUnchanged =
+    previous.result?.handNumber === next.result?.handNumber;
+  const rebought =
+    resultUnchanged &&
+    next.handNumber === previous.handNumber &&
+    next.players.some((player) => {
+      const before = previousPlayers.get(player.id);
+      return !!before && before.stack === 0 && player.stack > 0;
+    });
+  if (rebought) cues.push('chip');
+
   if (next.result && !previous.result) {
     const won = next.result.winners.some(
       (winner) => winner.playerId === next.selfId,
