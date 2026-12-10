@@ -43,6 +43,17 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "79b0e60b-bfcc-4258-915a-7b7f61223762"
+      }
+    },
+    "owner": "vihaansgs"
   }
 }
