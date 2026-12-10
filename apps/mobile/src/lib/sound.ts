@@ -92,7 +92,10 @@ export function playCue(cue: SoundCue): void {
   try {
     void player
       .seekTo(0)
-      .then(() => player.play())
+      .then(
+        () => player.play(),
+        () => player.play(),
+      )
       .catch(() => {});
   } catch {
     // Ignore playback failures (for example, a browser blocking audio).
