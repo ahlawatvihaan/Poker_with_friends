@@ -7,6 +7,7 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SERVER_URL": "https://poker-with-friends-api.onrender.com"
       },
