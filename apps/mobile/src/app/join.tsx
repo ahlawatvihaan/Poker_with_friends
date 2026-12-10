@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, CardHeader, Field, Page } from '@/components/ui';
+import { Button, Card, CardHeader, ConsentField, Field, Page } from '@/components/ui';
+import { loadConsent, saveConsent } from '@/lib/consent';
 import { useRoomStore } from '@/store/room';
 import { colors, fonts, spacing, type } from '@/theme';
 
@@ -14,15 +15,28 @@ export default function JoinRoomScreen() {
 
   const [pin, setPin] = useState('');
   const [name, setName] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     clearError();
   }, [clearError]);
 
-  const canJoin = pin.length === 6 && name.trim().length > 0 && !pending;
+  useEffect(() => {
+    let active = true;
+    void loadConsent().then((value) => {
+      if (active) setAccepted(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const canJoin =
+    pin.length === 6 && name.trim().length > 0 && !pending && accepted;
 
   const handleJoin = async () => {
     if (!canJoin) return;
+    void saveConsent();
 
     const joined = await joinRoom(pin, name.trim());
     if (joined) {
@@ -74,6 +88,8 @@ export default function JoinRoomScreen() {
       </Card>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <ConsentField checked={accepted} onChange={setAccepted} />
 
       <Button
         label={pending ? 'Joining table...' : 'Join table'}

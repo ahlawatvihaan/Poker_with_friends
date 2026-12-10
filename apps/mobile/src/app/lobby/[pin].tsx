@@ -7,7 +7,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -39,13 +38,12 @@ export default function LobbyScreen() {
   const error = useRoomStore((state) => state.error);
   const errorCode = useRoomStore((state) => state.errorCode);
   const settings = useRoomStore((state) => state.settings);
-  const chat = useRoomStore((state) => state.chat);
+  const reportNote = useRoomStore((state) => state.reportNote);
   const leaveRoom = useRoomStore((state) => state.leaveRoom);
   const kickPlayer = useRoomStore((state) => state.kickPlayer);
+  const reportPlayer = useRoomStore((state) => state.reportPlayer);
   const startGame = useRoomStore((state) => state.startGame);
-  const sendChat = useRoomStore((state) => state.sendChat);
 
-  const [draft, setDraft] = useState('');
   const [shareNote, setShareNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,6 +86,16 @@ export default function LobbyScreen() {
     router.replace('/');
   };
 
+  const handleReport = (targetId: string, name: string) => {
+    confirmAction({
+      title: 'Report player',
+      message: `Report ${name} for an offensive name or behavior? Reports are logged for review.`,
+      confirmLabel: 'Report',
+      destructive: true,
+      onConfirm: () => reportPlayer(targetId, 'other'),
+    });
+  };
+
   const handleKick = (targetId: string, name: string) => {
     confirmAction({
       title: 'Remove player',
@@ -96,13 +104,6 @@ export default function LobbyScreen() {
       destructive: true,
       onConfirm: () => kickPlayer(targetId),
     });
-  };
-
-  const handleSend = () => {
-    const text = draft.trim();
-    if (!text) return;
-    sendChat(text);
-    setDraft('');
   };
 
   if (errorCode === 'kicked') {
@@ -198,6 +199,7 @@ export default function LobbyScreen() {
           <Text style={styles.notice}>Reconnecting to the table...</Text>
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {reportNote ? <Text style={styles.reportNote}>{reportNote}</Text> : null}
 
         <Card>
           <CardHeader
@@ -228,18 +230,31 @@ export default function LobbyScreen() {
                       {player.connected ? 'Ready to play' : 'Reconnecting'}
                     </Text>
                   </View>
-                  <Text style={styles.stack}>{player.stack.toLocaleString()}</Text>
-                  {isHost && player.id !== selfId ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${player.name}`}
-                      onPress={() => handleKick(player.id, player.name)}
-                      hitSlop={8}
-                      style={styles.removeButton}
-                    >
-                      <Text style={styles.remove}>Remove</Text>
-                    </Pressable>
-                  ) : null}
+                  <View style={styles.playerActions}>
+                    <Text style={styles.stack}>{player.stack.toLocaleString()}</Text>
+                    {isHost && player.id !== selfId ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${player.name}`}
+                        onPress={() => handleKick(player.id, player.name)}
+                        hitSlop={8}
+                        style={styles.removeButton}
+                      >
+                        <Text style={styles.remove}>Remove</Text>
+                      </Pressable>
+                    ) : null}
+                    {player.id !== selfId ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Report ${player.name}`}
+                        onPress={() => handleReport(player.id, player.name)}
+                        hitSlop={8}
+                        style={styles.reportButton}
+                      >
+                        <Text style={styles.reportLink}>Report</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
                 <Divider />
               </View>
@@ -249,38 +264,6 @@ export default function LobbyScreen() {
                 Waiting for {emptySeats} more {emptySeats === 1 ? 'player' : 'players'}.
               </Text>
             ) : null}
-          </View>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Table chat"
-            subtitle="Say hello before the first deal."
-          />
-          <View style={styles.chatList}>
-            {chat.length === 0 ? (
-              <Text style={styles.chatEmpty}>No messages yet.</Text>
-            ) : (
-              chat.slice(-5).map((message) => (
-                <View key={message.id} style={styles.chatRow}>
-                  <Text style={styles.chatName}>{message.playerName}</Text>
-                  <Text style={styles.chatText}>{message.text}</Text>
-                </View>
-              ))
-            )}
-          </View>
-          <View style={styles.chatInputRow}>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Message the table..."
-              placeholderTextColor={colors.muted}
-              maxLength={200}
-              style={styles.chatInput}
-              onSubmitEditing={handleSend}
-              returnKeyType="send"
-            />
-            <Button label="Send" onPress={handleSend} size="sm" disabled={!draft.trim()} />
           </View>
         </Card>
 
@@ -391,6 +374,22 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surfaceAlt,
   },
+  reportNote: {
+    ...type.small,
+    color: colors.accent,
+  },
+  reportButton: {
+    paddingVertical: 2,
+  },
+  reportLink: {
+    ...type.caption,
+    color: colors.muted,
+    textDecorationLine: 'underline',
+  },
+  playerActions: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
   notice: {
     ...type.small,
     color: colors.accent,
@@ -447,45 +446,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     paddingTop: spacing.sm,
-  },
-  chatList: {
-    gap: spacing.sm,
-  },
-  chatEmpty: {
-    ...type.small,
-    color: colors.muted,
-  },
-  chatRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chatName: {
-    ...type.small,
-    color: colors.accent,
-    fontFamily: fonts.headingMedium,
-  },
-  chatText: {
-    ...type.small,
-    color: colors.text,
-    flexShrink: 1,
-  },
-  chatInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  chatInput: {
-    flex: 1,
-    minHeight: 46,
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
   },
   actions: {
     gap: spacing.sm,

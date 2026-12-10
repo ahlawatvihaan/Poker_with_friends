@@ -134,7 +134,7 @@ export default function HomeScreen() {
         <Card variant="muted">
           <SectionHeader
             title="How it works"
-            subtitle="Three taps from group chat to the river."
+            subtitle="Three taps from invite to the river."
           />
           <View style={styles.steps}>
             <Step

@@ -423,24 +423,110 @@ the existing multiplayer flows.
 
 ---
 
+## 2026-12-09 — Phase 12: Play Store release preparation
+
+Prepared the repository for an Android production build and a Play Console
+submission without changing gameplay.
+
+### Added
+
+- Root `Dockerfile` and `.dockerignore` for the Fastify/Socket.IO server, with a
+  Node 22 runtime, non-root user, health check, and production environment.
+- `RELEASE.md` — deployment, signing, Play Console declarations, UGC, testing,
+  and rollout checklist.
+- `docs/deployment.md`, `docs/privacy-policy.md`, `docs/terms-of-service.md`,
+  and `docs/play-store-listing.md` — host-specific deployment steps, policy
+  drafts, listing copy, Data safety answers, and reviewer instructions.
+- `apps/mobile/.env.example` documenting `EXPO_PUBLIC_SERVER_URL`.
+- `eas.json` environments for preview/production and an internal-track submit
+  profile.
+- Server rate limiting: fixed-window limits for room creation and failed joins,
+  with unit tests.
+- `allowScripts` for `esbuild` so local npm installs keep working with the
+  script-approval policy.
+
+### Changed
+
+- App version is `1.0.0`, system UI is dark-only, and the adaptive-icon
+  background uses the gothic near-black instead of pale blue.
+- Production clients now require `EXPO_PUBLIC_SERVER_URL`; missing or non-HTTPS
+  values fail fast instead of falling back to localhost.
+- The server reflects configured `CORS_ORIGIN` values and closes cleanly on
+  `SIGINT`/`SIGTERM`.
+- The root `npm test` script runs every workspace test suite instead of only the
+  engine.
+- Updated Expo SDK 58 patch dependencies, React Native 0.88.2, and
+  `react-native-screens` 4.31.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test` (28/28: 19 engine + 9 server),
+  and `expo-doctor` (20/20) pass.
+- Android export succeeds with a 3.8 MB HBC bundle.
+- Docker image builds and `GET /health` returns 200.
+- Live socket check: 20 rooms allowed then `rate_limited`; 10 wrong PINs then
+  `rate_limited`.
+- Remaining before launch: EAS project link, deployed HTTPS server, Play Console
+  account, hosted privacy/terms pages, UGC decision, and a signed-device test.
+
+---
+
+## 2026-12-09 — Phase 13: UGC-safe v1
+
+Chose the lowest-risk Play policy path for the first release: free-text chat is
+disabled, display names stay, and players can report names.
+
+### Changed
+
+- Removed chat end to end: shared `chat_send`/`chat_message` events, the server
+  handler, store state, lobby card, and table chat sheet. The table header no
+  longer has a Chat action.
+- Added a server-side display-name policy: Unicode letters/numbers plus simple
+  punctuation, reserved-name rejection, and a blocked-term filter that normalises
+  case, spacing, and common leetspeak.
+- Added an in-app **Report** action in the lobby and in the table seats panel.
+  The server validates the target, rate-limits reports, logs the room/reporter/
+  target/reason, and acknowledges the reporter.
+- Added an 18+/Terms/Privacy consent checkbox to create and join. Acceptance is
+  persisted in SecureStore (localStorage on web) and create/join stay disabled
+  until it is checked. Legal URLs come from `EXPO_PUBLIC_TERMS_URL` and
+  `EXPO_PUBLIC_PRIVACY_URL`.
+- Reworked the 320 px lobby player row so stack, Remove, and Report sit in a
+  right-hand action column instead of wrapping the status line.
+- Added `docs/privacy-policy.md`, `docs/terms-of-service.md`,
+  `docs/play-store-listing.md`, and `docs/deployment.md`.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, and `npm test` (30/30: 19 engine + 11
+  server) pass.
+- Two-client Playwright run: consent gate enables create/join, the lobby has no
+  chat card, the report action receives the server acknowledgement, and the
+  landscape table has no Chat action.
+- 320 px lobby and 844×390 table/seats screenshots checked; no console errors.
+- Remaining: host the legal pages, set the legal URLs in EAS, and complete the
+  signed-device pass.
+
+---
+
 ## Verification snapshot
 
 | Check | Result |
 |---|---|
-| `npm test` (engine) | 19/19 passing |
+| `npm test` (engine + server) | 30/30 passing |
 | `npm run typecheck` (all workspaces) | passing |
 | `npm run lint` (mobile) | passing |
 | `npx expo-doctor` (mobile) | 20/20 checks passing |
 | `npx expo export --platform android` | bundle succeeded (3.8 MB HBC) |
 | Server `GET /health` | 200 OK |
-| Two-client socket E2E | create/join/chat/kick/start passing |
+| Two-client socket E2E | create/join/report/kick/start passing |
 | Two-client gameplay E2E | streets/showdown/reconnect/restart passing |
 | Two-client rebuy E2E | bust → rebuy → stack restored, `not_busted` rejected |
-| Redesigned UI browser E2E | lobby/table/chat/raise/showdown/rebuy passing |
+| Redesigned UI browser E2E | lobby/table/report/raise/showdown/rebuy passing |
 | Gothic theme browser E2E | gameplay/showdown/session resume passing; no browser errors |
 | Landscape table renders | 844×390, 568×320, 932×430 passing |
 | Nine-seat landscape render | preflop and flop at all three sizes passing |
-| Layout panels | seats/chat/raise/result/rebuy at 844×390 and 568×320 passing |
+| Layout panels | seats/raise/result/rebuy at 844×390 and 568×320 passing |
 | Session persistence | web reload resume passing; native restart check pending |
 | Design QA source + rendered audits | CLEAN at tested mobile widths |
 | `npm audit` | 0 vulnerabilities |
@@ -455,7 +541,8 @@ the existing multiplayer flows.
   cooldown, or auto-rebuy.
 - Pause/resume, host-transfer UI, blind escalation, mucking, and run-it-twice
   are not built.
-- Chat moderation, reporting, muting, and rate limiting are not built yet.
+- Free-text chat is disabled in v1. Persistent user blocking and chat
+  moderation are future work; name reports are logged for review.
 - No persistence: rooms live in server memory; Postgres (history) and Redis
   (live rooms/presence) are future work.
 - No auth yet; session tokens are ephemeral and not tied to an account/device.
@@ -464,12 +551,13 @@ the existing multiplayer flows.
 
 ---
 
-## File map (Phase 11)
+## File map (Phase 12)
 
 ```
+Dockerfile, .dockerignore, RELEASE.md, docs/
 apps/
 ├─ mobile/
-│  ├─ app.json, eas.json, eslint.config.js, tsconfig.json
+│  ├─ app.json, eas.json, .env.example, eslint.config.js, tsconfig.json
 │  ├─ assets/cards/ (retained reference crops)
 │  ├─ assets/table/ (table.jpg, card-back.png)
 │  └─ src/
@@ -477,13 +565,15 @@ apps/
 │     │  lobby/[pin].tsx, table/[pin].tsx
 │     ├─ components/ui/ (shared primitives)
 │     ├─ components/game/ (TableStage, SeatPlaque, PlayingCard,
-│     │  ChipStack, CandleGlow, PlayerSeat)
-│     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts, lib/confirm.ts
+│     │  ChipStack, PlayerSeat)
+│     ├─ lib/socket.ts, lib/room-sync.ts, lib/session.ts, lib/confirm.ts,
+│     │  lib/consent.ts, lib/legal.ts
 │     ├─ store/room.ts
 │     └─ theme.ts
 └─ server/
    ├─ package.json, tsconfig.json
-   └─ src/index.ts (rooms + authoritative hands)
+   └─ src/index.ts (rooms + authoritative hands),
+      src/rate-limit.ts, src/moderation.ts (+ tests)
 packages/
 ├─ engine/
 │  ├─ package.json, tsconfig.json

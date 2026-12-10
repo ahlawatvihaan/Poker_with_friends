@@ -13,13 +13,16 @@
     "ios": "npm run ios -w @poker/mobile",
     "web": "npm run web -w @poker/mobile",
     "server": "npm run dev -w @poker/server",
-    "test": "npm run test -w @poker/engine",
+    "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "doctor": "npm run doctor -w @poker/mobile"
   },
   "devDependencies": {
     "typescript": "~6.0.3"
+  },
+  "allowScripts": {
+    "esbuild": true
   },
   "overrides": {
     "ws": "^8.23.1",

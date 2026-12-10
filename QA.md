@@ -1,6 +1,6 @@
 # Poker With Friends — QA Report
 
-Last verified: **2026-12-08**
+Last verified: **2026-12-09**
 
 ## Scope
 
@@ -11,21 +11,24 @@ against the real Fastify/Socket.IO server on port 3001; the crowded-table pass
 used nine clients.
 
 Android and iOS runtimes were not available in this environment, so native
-orientation, safe areas, and sound still need a device/emulator pass.
+orientation, safe areas, and sound still need a device/emulator pass. Free-text
+chat is disabled in v1; only display names are user-authored content.
 
 ## Verified flows
 
 - Home → create table → share/join PIN → two-player lobby.
-- Lobby chat, host kick confirmation, and removed-player state.
+- Host kick confirmation and removed-player state.
+- In-app report action in the lobby and table details, including server acknowledgement.
+- Terms/18+ consent checkbox blocks create/join until accepted.
 - Host start → table → check/call through showdown.
-- Table chat in both clients, raise sheet, presets, and invalid-raise validation.
+- Raise sheet, presets, and invalid-raise validation in both clients.
 - Bust → rebuy prompt → starting stack restored.
 - Leave table confirmation and lobby leave.
 - Web session persistence: reload while seated restored the same table.
 - Share PIN does not crash when browser sharing/clipboard access is unavailable.
 - Landscape table at 844×390, 568×320, and 932×430 with heads-up and nine
   seats, flop cards, pot/chip stacks, dealer badge, and turn glow.
-- Landscape seats panel, chat sheet, and raise sheet at 844×390 and 568×320.
+- Landscape seats panel and raise sheet at 844×390 and 568×320.
 - Showdown result overlay and rebuy prompt at both landscape widths.
 - Nine-seat room with eight guests: plaque spacing, card placement, and the
   dense hero plaque were checked at all three landscape sizes.
@@ -44,13 +47,13 @@ multiplayer run.
 | Hidden sheets left duplicate close controls in the web accessibility tree. | Closed sheets now unmount; the backdrop has a distinct “Dismiss dialog” label. |
 | Browser sessions were lost on reload because SecureStore is unavailable on web. | Added a web-only `localStorage` fallback; native builds still use SecureStore. |
 | Default light navigation colors produced a header contrast failure. | Added an Expo Router dark `ThemeProvider` aligned with the app tokens. |
-| Disabled primary-button text was too dim to read clearly. | Increased disabled opacity enough to pass the rendered contrast audit. |
+| Enabled and disabled table actions looked too similar. | Disabled actions now use a darker fill, muted border, and 0.4 opacity; enabled actions keep the brass/oxblood treatment. |
 | Invalid raises relied on a native-only alert. | Validation is now inline in the raise sheet and clears when the amount changes. |
 | Busted players were told the next deal was imminent and guests were told to restart. | Waiting copy now reflects chip readiness and host-only restart permissions. |
 | The supplied table render left a pale studio floor/shadow around the felt after the first background key. | Rebuilt the table asset: the large neutral backdrop component is removed before compositing, so the table sits on the dark blurred scene with no white wedges. |
 | The hero plaque was clipped by the action bar in landscape. | Added a dense one-line hero plaque and moved the hero block above the cards; it now clears the bar at 844×390, 568×320, and 932×430. |
 | Nine seats crowded the top row at 568 px wide. | Added compact card/table modes, a wider 300° seat spread, clamped plaque positions, and smaller opponent backs; nine-seat flop and preflop layouts remain readable. |
-| Landscape raise/chat/details panels were too tall at 320 px. | Added compact sheet and panel geometry while keeping the existing portrait sheets unchanged. |
+| Landscape raise/details panels were too tall at 320 px. | Added compact sheet and panel geometry while keeping the existing portrait sheets unchanged. |
 | The home preview still used the old cropped card images. | The preview now uses the new table render with programmatic cards and the medallion card back. |
 
 ## Final verification
@@ -59,7 +62,7 @@ multiplayer run.
 |---|---|
 | `npm run typecheck` | Passing across all workspaces |
 | `npm run lint` | Passing |
-| `npm test` | 19/19 engine tests passing |
+| `npm test` | 30/30 tests passing (19 engine + 11 server) |
 | `npx expo-doctor` | 20/20 checks passing |
 | `npx expo export --platform android` | Passing; 3.8 MB Android HBC bundle |
 | `npm audit --audit-level=low` | 0 vulnerabilities |
@@ -70,7 +73,13 @@ multiplayer run.
 | Session resume E2E | Passing on web reload |
 | Landscape table renders | 844×390, 568×320, 932×430 |
 | Nine-seat landscape render | Preflop and flop at all three sizes |
-| Landscape sheets/panels | Seats, chat, raise, result, rebuy at 844×390 and 568×320 |
+| Landscape sheets/panels | Seats, raise, result, rebuy at 844×390 and 568×320 |
+| Display-name policy | Unit tests cover allowed names, control/emoji rejection, reserved names, and blocked-term variants |
+| Report flow | Two-client lobby report reaches the server and shows the acknowledgement |
+| Consent gate | Create/join stay disabled until the 18+/Terms checkbox is checked |
+| Production config guard | Missing HTTP(S) server URL or non-HTTPS production URL is rejected |
+| Docker server image | Builds; `GET /health` returns 200 in the container |
+| Dependency compatibility | Expo Doctor 20/20 after SDK 58 patch updates |
 
 ## Gothic reskin verification
 
@@ -83,7 +92,8 @@ multiplayer run.
   card back, and live hands remain programmatic.
 - Replaced decorative text sigils with geometric ornaments so decorative content
   stays out of accessibility contrast checks.
-- Increased disabled-button contrast for the new gold palette.
+- Disabled controls use a darker fill, muted border, and reduced opacity so the
+  difference from enabled actions is obvious at a glance.
 - Rendered design QA is CLEAN for home (320 px), create (390 px), and join
   (320 px); source finish lint remains CLEAN.
 - Two-client gameplay/showdown/session resume and the all-in bust/rebuy flow pass
@@ -107,13 +117,42 @@ multiplayer run.
   opponent backs use `xxs`, the hero cards use `sm`, and the table geometry
   tightens. The action bar, sheets, and details panel have compact variants.
 - Seats opens a right-side panel with full player details, stacks, bets, hole
-  cards, result, and leave; chat and raise use sheets, and the result overlay is
+  cards, result, and leave; raise uses a sheet, and the result overlay is
   centered over the table.
 - Verified heads-up preflop/turn/showdown, the nine-seat preflop and flop, the
-  seats/chat/raise panels, and the rebuy prompt at 844×390, 568×320, and
+  seats/raise panels, and the rebuy prompt at 844×390, 568×320, and
   932×430 with no clipped hero plaque or clipped action controls.
-- Candle flicker uses an animated warm glow with a Reduce Motion fallback; the
-  table remains usable if the animation is disabled.
+- Candle imagery is static; the animated flicker layer has been removed.
+
+## Release preparation verification
+
+- App metadata is set to version `1.0.0`, dark system UI, and a near-black
+  adaptive-icon background.
+- Production builds require `EXPO_PUBLIC_SERVER_URL`; the client rejects missing
+  URLs and non-HTTPS production URLs instead of silently falling back to
+  localhost.
+- EAS build profiles select the `production`/`preview` environments; the first
+  submit is pinned to the internal track.
+- The server has a Docker image with a health check, CORS allowlist, and
+  graceful `SIGINT`/`SIGTERM` shutdown. The image builds and serves `GET /health`
+  with 200.
+- Abuse limits are enforced and verified over a live socket connection against
+  the rebuilt Docker image: 20 rooms are allowed and the 21st is rate-limited;
+  10 failed joins are allowed and the 11th is rate-limited.
+- Display names pass a server-side character allowlist, reserved-name check, and
+  blocked-term filter. In-app reporting logs the room, reporter, target, and
+  reason, and the reporter receives an acknowledgement.
+- Free-text chat is removed from the client and server. The room UI now fits at
+  320 px with the stack/Remove/Report actions stacked on the right.
+- Consent (18+ and Terms/Privacy) is stored through SecureStore on native and
+  localStorage on web; create/join remain disabled until it is accepted.
+- Consent links read `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL`; the
+  Android export succeeds with both values set, and links show a clear alert if
+  a build is missing them.
+- Server tests (11) cover rate-limit windows/isolation/pruning and the name
+  policy; the root `npm test` runs server and engine suites (30 tests total).
+- Expo SDK 58 patch updates were applied; Expo Doctor is back to 20/20.
+- Android export still succeeds with a 3.8 MB HBC bundle.
 
 ## Remaining limitations
 

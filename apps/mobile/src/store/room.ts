@@ -3,6 +3,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   type Player,
   type PlayerAction,
+  type ReportReason,
   type RoomSettings,
   type RoomStatus,
   type ServerEvent,
@@ -10,14 +11,6 @@ import {
 } from '@poker/protocol';
 import { sendEvent } from '@/lib/socket';
 import { clearSessionToken, saveSessionToken } from '@/lib/session';
-
-export interface ChatMessage {
-  id: string;
-  playerId: string;
-  playerName: string;
-  text: string;
-  sentAt: number;
-}
 
 type ResolveCreate = (pin: string | null) => void;
 type ResolveJoin = (ok: boolean) => void;
@@ -48,7 +41,7 @@ interface RoomStore {
   status: RoomStatus;
   settings: RoomSettings;
   players: Player[];
-  chat: ChatMessage[];
+  reportNote: string | null;
   table: TableState | null;
   createRoom: (name: string, settings?: Partial<RoomSettings>) => Promise<string | null>;
   joinRoom: (pin: string, name: string) => Promise<boolean>;
@@ -59,7 +52,8 @@ interface RoomStore {
   rebuy: () => void;
   playerAction: (action: PlayerAction, amount?: number) => void;
   resumeSession: () => void;
-  sendChat: (text: string) => void;
+  reportPlayer: (targetId: string, reason: ReportReason) => void;
+  clearReportNote: () => void;
   clearError: () => void;
   setConnected: (connected: boolean) => void;
   setSessionToken: (token: string | null) => void;
@@ -78,7 +72,7 @@ const initialState = {
   status: 'lobby' as RoomStatus,
   settings: DEFAULT_ROOM_SETTINGS,
   players: [] as Player[],
-  chat: [] as ChatMessage[],
+  reportNote: null as string | null,
   table: null as TableState | null,
 };
 
@@ -123,18 +117,16 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     const token = get().sessionToken;
     if (token) sendEvent({ type: 'resume_session', token });
   },
-  sendChat: (text) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    sendEvent({ type: 'chat_send', text: trimmed });
+  reportPlayer: (targetId, reason) => {
+    sendEvent({ type: 'report_player', targetId, reason });
   },
+  clearReportNote: () => set({ reportNote: null }),
   clearError: () => set({ error: null, errorCode: null }),
   setConnected: (connected) => set({ connected }),
   setSessionToken: (token) => set({ sessionToken: token }),
   handleServerEvent: (event) => {
     switch (event.type) {
       case 'room_state': {
-        const alreadyInRoom = get().pin === event.room.pin;
         set({
           pin: event.room.pin,
           selfId: event.selfId,
@@ -146,7 +138,6 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
           pending: false,
           error: null,
           errorCode: null,
-          chat: alreadyInRoom ? get().chat : [],
           table: event.room.status === 'in_game' ? get().table : null,
         });
         void saveSessionToken(event.sessionToken);
@@ -167,15 +158,8 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
         });
         break;
       }
-      case 'chat_message': {
-        const message: ChatMessage = {
-          id: `${event.sentAt}-${event.playerId}`,
-          playerId: event.playerId,
-          playerName: event.playerName,
-          text: event.text,
-          sentAt: event.sentAt,
-        };
-        set({ chat: [...get().chat, message].slice(-100) });
+      case 'report_received': {
+        set({ reportNote: event.message });
         break;
       }
       case 'error': {

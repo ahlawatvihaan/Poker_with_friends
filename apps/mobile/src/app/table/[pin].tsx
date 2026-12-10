@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -117,20 +116,19 @@ export default function TableScreen() {
   const connected = useRoomStore((state) => state.connected);
   const error = useRoomStore((state) => state.error);
   const errorCode = useRoomStore((state) => state.errorCode);
-  const chat = useRoomStore((state) => state.chat);
   const settings = useRoomStore((state) => state.settings);
+  const reportNote = useRoomStore((state) => state.reportNote);
   const leaveRoom = useRoomStore((state) => state.leaveRoom);
+  const reportPlayer = useRoomStore((state) => state.reportPlayer);
+  const clearReportNote = useRoomStore((state) => state.clearReportNote);
   const restartGame = useRoomStore((state) => state.restartGame);
   const rebuy = useRoomStore((state) => state.rebuy);
   const playerAction = useRoomStore((state) => state.playerAction);
-  const sendChat = useRoomStore((state) => state.sendChat);
 
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [raiseTo, setRaiseTo] = useState('');
   const [raiseError, setRaiseError] = useState<string | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [draft, setDraft] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -191,6 +189,16 @@ export default function TableScreen() {
     });
   };
 
+  const handleReport = (targetId: string, name: string) => {
+    confirmAction({
+      title: 'Report player',
+      message: `Report ${name} for an offensive name or behavior? Reports are logged for review.`,
+      confirmLabel: 'Report',
+      destructive: true,
+      onConfirm: () => reportPlayer(targetId, 'other'),
+    });
+  };
+
   const updateRaiseTo = (value: string) => {
     setRaiseTo(value);
     setRaiseError(null);
@@ -218,13 +226,6 @@ export default function TableScreen() {
     }
     playerAction('raise', amount);
     setRaiseOpen(false);
-  };
-
-  const handleSend = () => {
-    const text = draft.trim();
-    if (!text) return;
-    sendChat(text);
-    setDraft('');
   };
 
   if (errorCode === 'kicked') {
@@ -302,7 +303,6 @@ export default function TableScreen() {
         <View style={styles.headerActions}>
           <ConnectionPill connected={connected} />
           <HeaderAction label="Seats" onPress={() => setDetailsOpen(true)} />
-          <HeaderAction label="Chat" onPress={() => setChatOpen(true)} />
           <HeaderAction label="Leave" onPress={handleLeave} danger />
         </View>
       </View>
@@ -460,7 +460,10 @@ export default function TableScreen() {
               </View>
               <HeaderAction
                 label="Close"
-                onPress={() => setDetailsOpen(false)}
+                onPress={() => {
+                  setDetailsOpen(false);
+                  clearReportNote();
+                }}
               />
             </View>
 
@@ -495,10 +498,25 @@ export default function TableScreen() {
                 {table.players.map((player, index) => (
                   <View key={player.id}>
                     <PlayerSeat player={player} table={table} />
+                    {player.id !== table.selfId ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Report ${player.name}`}
+                        onPress={() => handleReport(player.id, player.name)}
+                        hitSlop={6}
+                        style={styles.detailReportButton}
+                      >
+                        <Text style={styles.detailReport}>Report name</Text>
+                      </Pressable>
+                    ) : null}
                     {index < table.players.length - 1 ? <Divider /> : null}
                   </View>
                 ))}
               </View>
+
+              {reportNote ? (
+                <Text style={styles.reportNote}>{reportNote}</Text>
+              ) : null}
 
               {table.result ? (
                 <>
@@ -598,45 +616,6 @@ export default function TableScreen() {
             onPress={confirmRaise}
             style={styles.modalAction}
           />
-        </View>
-      </Sheet>
-
-      <Sheet
-        visible={chatOpen}
-        onClose={() => setChatOpen(false)}
-        title="Table chat"
-        subtitle="Keep it friendly."
-        style={styles.chatSheet}
-        bodyStyle={styles.chatBody}
-      >
-        <ScrollView
-          style={styles.chatList}
-          contentContainerStyle={styles.chatListContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {chat.length === 0 ? (
-            <Text style={styles.chatEmpty}>Say hello to the table.</Text>
-          ) : (
-            chat.map((message) => (
-              <View key={message.id} style={styles.chatRow}>
-                <Text style={styles.chatName}>{message.playerName}</Text>
-                <Text style={styles.chatText}>{message.text}</Text>
-              </View>
-            ))
-          )}
-        </ScrollView>
-        <View style={styles.chatInputRow}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Message..."
-            placeholderTextColor={colors.muted}
-            maxLength={200}
-            style={styles.chatInput}
-            onSubmitEditing={handleSend}
-            returnKeyType="send"
-          />
-          <Button label="Send" onPress={handleSend} size="sm" disabled={!draft.trim()} />
         </View>
       </Sheet>
     </Screen>
@@ -915,6 +894,21 @@ const styles = StyleSheet.create({
     color: colors.text,
     textTransform: 'capitalize',
   },
+  detailReportButton: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  detailReport: {
+    ...type.caption,
+    color: colors.muted,
+    textDecorationLine: 'underline',
+  },
+  reportNote: {
+    ...type.small,
+    color: colors.accent,
+    paddingTop: spacing.sm,
+  },
   detailSection: {
     ...type.label,
     color: colors.accent,
@@ -969,54 +963,5 @@ const styles = StyleSheet.create({
   },
   modalAction: {
     flex: 1,
-  },
-  chatSheet: {
-    height: '78%',
-  },
-  chatBody: {
-    flex: 1,
-  },
-  chatList: {
-    flex: 1,
-  },
-  chatListContent: {
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  chatEmpty: {
-    ...type.small,
-    color: colors.muted,
-  },
-  chatRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chatName: {
-    ...type.small,
-    color: colors.accent,
-    fontFamily: fonts.headingMedium,
-  },
-  chatText: {
-    ...type.small,
-    color: colors.text,
-    flexShrink: 1,
-  },
-  chatInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  chatInput: {
-    flex: 1,
-    minHeight: 46,
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
   },
 });

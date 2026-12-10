@@ -23,10 +23,48 @@ import {
   type HandState,
   type PlayerAction,
 } from '@poker/engine';
+import { displayNameError } from './moderation.js';
+import { createRateLimiter } from './rate-limit.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '0.0.0.0';
 const NEXT_HAND_DELAY_MS = 6000;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const CORS_ORIGIN = (process.env.CORS_ORIGIN ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// Abuse limits for a single instance. These are deliberately generous enough
+// for normal play and repeated testing from one IP.
+const CREATE_ROOM_LIMIT = 20;
+const CREATE_ROOM_WINDOW_MS = 10 * 60_000;
+const JOIN_FAILURE_LIMIT = 10;
+const JOIN_FAILURE_WINDOW_MS = 10 * 60_000;
+const JOIN_BLOCK_MS = 10 * 60_000;
+const REPORT_LIMIT = 5;
+const REPORT_WINDOW_MS = 10 * 60_000;
+
+const roomCreateLimiter = createRateLimiter({
+  limit: CREATE_ROOM_LIMIT,
+  windowMs: CREATE_ROOM_WINDOW_MS,
+});
+const joinFailureLimiter = createRateLimiter({
+  limit: JOIN_FAILURE_LIMIT,
+  windowMs: JOIN_FAILURE_WINDOW_MS,
+  blockMs: JOIN_BLOCK_MS,
+});
+const reportLimiter = createRateLimiter({
+  limit: REPORT_LIMIT,
+  windowMs: REPORT_WINDOW_MS,
+});
+
+function clientAddress(socket: Socket): string {
+  const forwarded = socket.handshake.headers['x-forwarded-for'];
+  const header = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const first = header?.split(',')[0]?.trim();
+  return first || socket.handshake.address || 'unknown';
+}
 
 type StoredPlayer = Player & {
   socketId: string | null;
@@ -68,7 +106,11 @@ app.get('/health', async () => ({
 }));
 
 const io = new Server(app.server, {
-  cors: { origin: true },
+  // Native clients do not enforce CORS. Set CORS_ORIGIN when serving the web build
+  // from a different origin; an empty value blocks browser cross-origin access in production.
+  cors: {
+    origin: CORS_ORIGIN.length > 0 ? CORS_ORIGIN : !IS_PRODUCTION,
+  },
 });
 
 function generatePin(): string {
@@ -399,6 +441,23 @@ function handleCreateRoom(
   socket: Socket,
   event: Extract<ClientEvent, { type: 'create_room' }>,
 ): void {
+  if (roomCreateLimiter.size() > 5_000) roomCreateLimiter.prune();
+  const limit = roomCreateLimiter.consume(clientAddress(socket));
+  if (!limit.allowed) {
+    sendError(
+      socket,
+      'rate_limited',
+      'Too many tables created. Please wait a few minutes.',
+    );
+    return;
+  }
+
+  const nameError = displayNameError(event.name);
+  if (nameError) {
+    sendError(socket, 'name_not_allowed', nameError);
+    return;
+  }
+
   const settings = RoomSettingsSchema.parse(event.settings ?? {});
   const pin = generatePin();
   const playerId = randomUUID();
@@ -432,7 +491,7 @@ function handleCreateRoom(
 
   rooms.set(pin, room);
   sessions.set(token, { pin, playerId });
-  socket.data = { roomPin: pin, playerId };
+  socket.data = { ...socket.data, roomPin: pin, playerId };
   void socket.join(pin);
   broadcastRoom(room);
   app.log.info({ pin }, 'room created');
@@ -442,12 +501,40 @@ function handleJoinRoom(
   socket: Socket,
   event: Extract<ClientEvent, { type: 'join_room' }>,
 ): void {
+  const address = clientAddress(socket);
+
+  if (joinFailureLimiter.size() > 5_000) joinFailureLimiter.prune();
+  if (joinFailureLimiter.blockedFor(address) > 0) {
+    sendError(
+      socket,
+      'rate_limited',
+      'Too many join attempts. Please wait a few minutes.',
+    );
+    return;
+  }
+
+  const nameError = displayNameError(event.name);
+  if (nameError) {
+    sendError(socket, 'name_not_allowed', nameError);
+    return;
+  }
+
   const room = rooms.get(event.pin);
 
   if (!room) {
+    if (!joinFailureLimiter.consume(address).allowed) {
+      sendError(
+        socket,
+        'rate_limited',
+        'Too many join attempts. Please wait a few minutes.',
+      );
+      return;
+    }
     sendError(socket, 'room_not_found', 'No room with that PIN.');
     return;
   }
+
+  joinFailureLimiter.reset(address);
 
   if (room.status !== 'lobby') {
     sendError(socket, 'room_locked', 'This game has already started.');
@@ -487,7 +574,7 @@ function handleJoinRoom(
   });
 
   sessions.set(token, { pin: room.pin, playerId });
-  socket.data = { roomPin: room.pin, playerId };
+  socket.data = { ...socket.data, roomPin: room.pin, playerId };
   void socket.join(room.pin);
   broadcastRoom(room);
 }
@@ -521,7 +608,7 @@ function handleResumeSession(
 
   player.socketId = socket.id;
   player.connected = true;
-  socket.data = { roomPin: room.pin, playerId: player.id };
+  socket.data = { ...socket.data, roomPin: room.pin, playerId: player.id };
   void socket.join(room.pin);
 
   ensureHost(room);
@@ -544,7 +631,7 @@ function handleLeaveRoom(socket: Socket): void {
   player.connected = false;
   player.socketId = null;
   socket.leave(room.pin);
-  socket.data = {};
+  socket.data = { ...socket.data, roomPin: undefined, playerId: undefined };
 
   const game = room.game;
   if (game && game.street !== 'complete') {
@@ -786,9 +873,9 @@ function handlePlayerAction(
   afterAction(room);
 }
 
-function handleChatSend(
+function handleReportPlayer(
   socket: Socket,
-  event: Extract<ClientEvent, { type: 'chat_send' }>,
+  event: Extract<ClientEvent, { type: 'report_player' }>,
 ): void {
   const { room, player } = getContext(socket);
 
@@ -797,12 +884,40 @@ function handleChatSend(
     return;
   }
 
-  io.to(room.pin).emit(SERVER_EVENT, {
-    type: 'chat_message',
-    playerId: player.id,
-    playerName: player.name,
-    text: event.text,
-    sentAt: Date.now(),
+  const target = room.players.find((entry) => entry.id === event.targetId);
+  if (!target || target.id === player.id) {
+    sendError(socket, 'invalid_target', 'Choose another player to report.');
+    return;
+  }
+
+  if (reportLimiter.size() > 5_000) reportLimiter.prune();
+  if (!reportLimiter.consume(player.id).allowed) {
+    sendError(
+      socket,
+      'rate_limited',
+      'Too many reports. Please wait a few minutes.',
+    );
+    return;
+  }
+
+  const reportId = randomUUID();
+  app.log.warn(
+    {
+      reportId,
+      pin: room.pin,
+      reporterId: player.id,
+      reporterName: player.name,
+      targetId: target.id,
+      targetName: target.name,
+      reason: event.reason,
+    },
+    'player report',
+  );
+
+  socket.emit(SERVER_EVENT, {
+    type: 'report_received',
+    reportId,
+    message: 'Report received. We review reports and may remove players.',
   });
 }
 
@@ -835,8 +950,8 @@ function handleEvent(socket: Socket, event: ClientEvent): void {
     case 'player_action':
       handlePlayerAction(socket, event);
       break;
-    case 'chat_send':
-      handleChatSend(socket, event);
+    case 'report_player':
+      handleReportPlayer(socket, event);
       break;
     default:
       sendError(socket, 'unknown_event', 'Unknown event.');
@@ -880,5 +995,23 @@ async function start(): Promise<void> {
     process.exit(1);
   }
 }
+
+async function shutdown(signal: string): Promise<void> {
+  app.log.info({ signal }, 'shutting down');
+  try {
+    await app.close();
+    process.exit(0);
+  } catch (error) {
+    app.log.error(error);
+    process.exit(1);
+  }
+}
+
+process.once('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
 
 void start();

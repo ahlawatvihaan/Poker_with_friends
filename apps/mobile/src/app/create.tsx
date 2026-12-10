@@ -5,11 +5,13 @@ import {
   Button,
   Card,
   CardHeader,
+  ConsentField,
   Divider,
   Field,
   Page,
   Stat,
 } from '@/components/ui';
+import { loadConsent, saveConsent } from '@/lib/consent';
 import { useRoomStore } from '@/store/room';
 import { colors, radius, spacing, type } from '@/theme';
 
@@ -25,10 +27,21 @@ export default function CreateRoomScreen() {
   const [bigBlind, setBigBlind] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('6');
   const [allowRebuys, setAllowRebuys] = useState(true);
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     clearError();
   }, [clearError]);
+
+  useEffect(() => {
+    let active = true;
+    void loadConsent().then((value) => {
+      if (active) setAccepted(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stack = Math.max(100, Number(startingStack) || 1000);
   const big = Math.max(2, Number(bigBlind) || 10);
@@ -36,7 +49,8 @@ export default function CreateRoomScreen() {
 
   const handleCreate = async () => {
     const trimmed = name.trim();
-    if (!trimmed || pending) return;
+    if (!trimmed || pending || !accepted) return;
+    void saveConsent();
 
     const pin = await createRoom(trimmed, {
       startingStack: stack,
@@ -73,7 +87,7 @@ export default function CreateRoomScreen() {
           placeholder="e.g. Ace"
           maxLength={20}
           autoCapitalize="words"
-          hint="2-20 characters. Keep it friendly."
+          hint="Up to 20 characters. Keep it friendly."
         />
         <Divider />
         <CardHeader
@@ -131,10 +145,12 @@ export default function CreateRoomScreen() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      <ConsentField checked={accepted} onChange={setAccepted} />
+
       <Button
         label={pending ? 'Creating table...' : 'Create table'}
         onPress={handleCreate}
-        disabled={!name.trim() || pending}
+        disabled={!name.trim() || pending || !accepted}
         size="lg"
         fullWidth
       />

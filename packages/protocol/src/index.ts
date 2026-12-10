@@ -3,7 +3,6 @@ import { z } from 'zod';
 export const PIN_LENGTH = 6;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 9;
-export const CHAT_MAX_LENGTH = 200;
 
 export const PIN_REGEX = /^\d{6}$/;
 
@@ -157,11 +156,6 @@ export const StartGameSchema = z.object({
   type: z.literal('start_game'),
 });
 
-export const ChatSendSchema = z.object({
-  type: z.literal('chat_send'),
-  text: z.string().trim().min(1).max(CHAT_MAX_LENGTH),
-});
-
 export const PlayerActionEventSchema = z.object({
   type: z.literal('player_action'),
   action: PlayerActionSchema,
@@ -181,17 +175,27 @@ export const ResumeSessionSchema = z.object({
   token: z.string().min(1),
 });
 
+export const ReportReasonSchema = z.enum(['name', 'behavior', 'other']);
+
+export type ReportReason = z.infer<typeof ReportReasonSchema>;
+
+export const ReportPlayerSchema = z.object({
+  type: z.literal('report_player'),
+  targetId: z.string().min(1),
+  reason: ReportReasonSchema,
+});
+
 export const ClientEventSchema = z.discriminatedUnion('type', [
   CreateRoomSchema,
   JoinRoomSchema,
   LeaveRoomSchema,
   KickPlayerSchema,
   StartGameSchema,
-  ChatSendSchema,
   PlayerActionEventSchema,
   RestartGameSchema,
   RebuySchema,
   ResumeSessionSchema,
+  ReportPlayerSchema,
 ]);
 
 export type ClientEvent = z.infer<typeof ClientEventSchema>;
@@ -214,19 +218,17 @@ export const TableStateEventSchema = z.object({
   table: TableStateSchema,
 });
 
-export const ChatMessageEventSchema = z.object({
-  type: z.literal('chat_message'),
-  playerId: z.string().min(1),
-  playerName: z.string().min(1),
-  text: z.string().min(1),
-  sentAt: z.number().int().nonnegative(),
+export const ReportReceivedEventSchema = z.object({
+  type: z.literal('report_received'),
+  reportId: z.string().min(1),
+  message: z.string().min(1),
 });
 
 export const ServerEventSchema = z.discriminatedUnion('type', [
   ErrorEventSchema,
   RoomStateEventSchema,
   TableStateEventSchema,
-  ChatMessageEventSchema,
+  ReportReceivedEventSchema,
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEventSchema>;

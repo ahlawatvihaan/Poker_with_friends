@@ -9,6 +9,7 @@ export {
   type ButtonVariant,
 } from './Button';
 export { Card, CardHeader, type CardVariant } from './Card';
+export { ConsentField } from './Consent';
 export { Field, type FieldProps } from './Field';
 export { CenteredPage, Page, Screen } from './Screen';
 export { Sheet } from './Sheet';
