@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -130,6 +131,47 @@ export default function TableScreen() {
   const [raiseError, setRaiseError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [headerVisible, setHeaderVisible] = useState(false);
+  const [headerOpacity] = useState(() => new Animated.Value(0));
+  const headerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hideHeader = useCallback(() => {
+    if (headerTimer.current) {
+      clearTimeout(headerTimer.current);
+      headerTimer.current = null;
+    }
+    Animated.timing(headerOpacity, {
+      toValue: 0,
+      duration: 420,
+      useNativeDriver: true,
+    }).start(() => setHeaderVisible(false));
+  }, [headerOpacity]);
+
+  const showHeader = useCallback(() => {
+    setHeaderVisible(true);
+    Animated.timing(headerOpacity, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+    if (headerTimer.current) clearTimeout(headerTimer.current);
+    headerTimer.current = setTimeout(hideHeader, 3600);
+  }, [headerOpacity, hideHeader]);
+
+  const toggleHeader = useCallback(() => {
+    if (headerVisible) {
+      hideHeader();
+    } else {
+      showHeader();
+    }
+  }, [headerVisible, hideHeader, showHeader]);
+
+  useEffect(
+    () => () => {
+      if (headerTimer.current) clearTimeout(headerTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -283,14 +325,22 @@ export default function TableScreen() {
     <Screen edges={[]} style={styles.root}>
       <TableStage table={table} secondsLeft={secondsLeft} />
 
-      <View
-        pointerEvents="box-none"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={headerVisible ? 'Hide table menu' : 'Show table menu'}
+        onPress={toggleHeader}
+        style={styles.stageTap}
+      />
+
+      <Animated.View
+        pointerEvents={headerVisible ? 'auto' : 'none'}
         style={[
           styles.header,
           {
-            paddingTop: insets.top + 6,
-            paddingLeft: Math.max(insets.left, spacing.md),
-            paddingRight: Math.max(insets.right, spacing.md),
+            opacity: headerOpacity,
+            top: Math.max(insets.top, spacing.sm),
+            left: Math.max(insets.left, spacing.md),
+            right: Math.max(insets.right, spacing.md),
           },
         ]}
       >
@@ -305,7 +355,23 @@ export default function TableScreen() {
           <HeaderAction label="Seats" onPress={() => setDetailsOpen(true)} />
           <HeaderAction label="Leave" onPress={handleLeave} danger />
         </View>
-      </View>
+      </Animated.View>
+
+      {!headerVisible ? (
+        <View
+          pointerEvents="none"
+          style={[styles.hintArea, { top: Math.max(insets.top, spacing.sm) }]}
+        >
+          <View style={[styles.hintPill, compact && styles.hintPillCompact]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.actionHint, compact && styles.actionHintCompact]}
+            >
+              {hint}
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       {error ? <Text style={[styles.error, { top: insets.top + 54 }]}>{error}</Text> : null}
 
@@ -367,69 +433,67 @@ export default function TableScreen() {
         </View>
       ) : (
         <View
+          pointerEvents="box-none"
           style={[
-            styles.actionBar,
-            compact && styles.actionBarCompact,
+            styles.dockArea,
             {
               paddingLeft: Math.max(insets.left, spacing.md),
               paddingRight: Math.max(insets.right, spacing.md),
-              paddingBottom: Math.max(insets.bottom, 6) + (compact ? 4 : 6),
+              paddingBottom: Math.max(insets.bottom, 8) + (compact ? 4 : 6),
             },
           ]}
         >
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[styles.actionHint, compact && styles.actionHintCompact]}
-          >
-            {hint}
-          </Text>
-
-          {canRebuy ? (
-            <View style={styles.rebuyRow}>
-              <Text style={styles.rebuyText}>
-                {settings.allowRebuys
-                  ? 'You are out of chips.'
-                  : 'You are out of chips. Rebuys are disabled.'}
-              </Text>
-              {settings.allowRebuys ? (
-                <Button
-                  label={`Rebuy ${settings.startingStack.toLocaleString()}`}
-                  onPress={rebuy}
-                  size="sm"
+          <View style={[styles.dock, compact && styles.dockCompact]}>
+            {canRebuy ? (
+              <>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.rebuyText, compact && styles.rebuyTextCompact]}
+                >
+                  {settings.allowRebuys
+                    ? 'You are out of chips.'
+                    : 'Out of chips · rebuys off'}
+                </Text>
+                {settings.allowRebuys ? (
+                  <Button
+                    label={`Rebuy ${settings.startingStack.toLocaleString()}`}
+                    onPress={rebuy}
+                    size="sm"
+                  />
+                ) : null}
+              </>
+            ) : (
+              <>
+                <TableAction
+                  label="Fold"
+                  onPress={() => act('fold')}
+                  disabled={!isMyTurn}
+                  compact={compact}
                 />
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.actionRow}>
-              <TableAction
-                label="Fold"
-                onPress={() => act('fold')}
-                disabled={!isMyTurn}
-                compact={compact}
-              />
-              <TableAction
-                label={canCheck ? 'Check' : `Call ${callAmount.toLocaleString()}`}
-                onPress={() => act(canCheck ? 'check' : 'call')}
-                disabled={!isMyTurn}
-                tone="neutral"
-                compact={compact}
-              />
-              <TableAction
-                label="Raise"
-                onPress={openRaise}
-                disabled={!isMyTurn || !canRaise}
-                tone="neutral"
-                compact={compact}
-              />
-              <TableAction
-                label="All in"
-                onPress={() => act('all_in')}
-                disabled={!isMyTurn || !me || me.stack === 0}
-                tone="gold"
-                compact={compact}
-              />
-            </View>
-          )}
+                <TableAction
+                  label={canCheck ? 'Check' : `Call ${callAmount.toLocaleString()}`}
+                  onPress={() => act(canCheck ? 'check' : 'call')}
+                  disabled={!isMyTurn}
+                  tone="neutral"
+                  compact={compact}
+                />
+                <TableAction
+                  label="Raise"
+                  onPress={openRaise}
+                  disabled={!isMyTurn || !canRaise}
+                  tone="neutral"
+                  compact={compact}
+                />
+                <TableAction
+                  label="All in"
+                  onPress={() => act('all_in')}
+                  disabled={!isMyTurn || !me || me.stack === 0}
+                  tone="gold"
+                  compact={compact}
+                />
+              </>
+            )}
+          </View>
         </View>
       )}
 
@@ -629,18 +693,26 @@ const styles = StyleSheet.create({
   },
   header: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
     zIndex: 20,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingBottom: 6,
-    backgroundColor: 'rgba(6, 4, 7, 0.74)',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(198, 161, 91, 0.28)',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 161, 91, 0.28)',
+    backgroundColor: 'rgba(8, 5, 9, 0.82)',
+    ...shadows.floating,
+  },
+  stageTap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 10,
   },
   headerText: {
     gap: 1,
@@ -684,21 +756,47 @@ const styles = StyleSheet.create({
     color: colors.danger,
     textAlign: 'center',
   },
-  actionBar: {
+  dockArea: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     zIndex: 20,
-    gap: 4,
-    paddingTop: 5,
-    backgroundColor: 'rgba(5, 3, 6, 0.9)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(198, 161, 91, 0.34)',
+    alignItems: 'center',
+    gap: 6,
   },
-  actionBarCompact: {
-    gap: 3,
-    paddingTop: 3,
+  hintArea: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 15,
+    alignItems: 'center',
+  },
+  hintPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(198, 161, 91, 0.24)',
+    backgroundColor: 'rgba(7, 5, 8, 0.72)',
+  },
+  hintPillCompact: {
+    paddingVertical: 2,
+  },
+  dock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(198, 161, 91, 0.30)',
+    backgroundColor: 'rgba(7, 5, 8, 0.80)',
+    ...shadows.floating,
+  },
+  dockCompact: {
+    gap: 7,
+    padding: 5,
   },
   actionHint: {
     ...type.small,
@@ -711,23 +809,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
   },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
   tableAction: {
-    flex: 1,
-    minHeight: 44,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#8B2631',
-    borderRadius: 3,
+    borderRadius: radius.pill,
     backgroundColor: '#3B0D14',
-    paddingHorizontal: 4,
+    paddingHorizontal: 22,
   },
   tableActionCompact: {
-    minHeight: 44,
+    minHeight: 42,
+    paddingHorizontal: 15,
   },
   tableActionNeutral: {
     backgroundColor: '#171214',
@@ -757,15 +851,13 @@ const styles = StyleSheet.create({
   tableActionTextGold: {
     color: colors.accentStrong,
   },
-  rebuyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   rebuyText: {
-    flex: 1,
+    flexShrink: 1,
     ...type.small,
     color: colors.textDim,
+  },
+  rebuyTextCompact: {
+    ...type.caption,
   },
   resultOverlay: {
     position: 'absolute',

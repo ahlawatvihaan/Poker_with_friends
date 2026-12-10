@@ -8,7 +8,6 @@ import { PlayingCard, type PlayingCardSize } from './PlayingCard';
 import { SeatPlaque } from './SeatPlaque';
 
 const TABLE_SOURCE = require('../../../assets/table/table.jpg');
-const TABLE_ASPECT = 16 / 9;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -33,10 +32,12 @@ export function TableStage({
   const scale = clamp(Math.min(width / 844, height / 390), 0.82, 1.2);
   const compact = height < 380;
   const selfCardSize: PlayingCardSize = compact ? 'sm' : 'md';
-  const frameWidth = Math.min(width, height * TABLE_ASPECT);
-  const frameHeight = frameWidth / TABLE_ASPECT;
-  const frameX = (width - frameWidth) / 2;
-  const frameY = (height - frameHeight) / 2;
+  // Full-bleed table: cover the landscape viewport instead of letterboxing the
+  // 16:9 artwork. The source image is cropped at the top and bottom.
+  const frameWidth = width;
+  const frameHeight = height;
+  const frameX = 0;
+  const frameY = 0;
 
   const self = table.players.find((player) => player.id === table.selfId) ?? null;
   const selfSeat = self?.seat ?? 0;
